@@ -1,0 +1,26 @@
+.PHONY: check frontend-check backend-check ml-check
+
+UV ?= uv
+
+check: frontend-check backend-check ml-check
+
+frontend-check:
+	@if [ -f frontend/package.json ]; then \
+		npm --prefix frontend run check; \
+	else \
+		echo "Frontend is empty; checks are skipped."; \
+	fi
+
+backend-check:
+	@if [ -f backend/go.mod ]; then \
+		cd backend && test -z "$$(gofmt -l .)" && go vet ./... && go test -race ./... && go build ./...; \
+	else \
+		echo "Backend is empty; checks are skipped."; \
+	fi
+
+ml-check:
+	@if [ -f ml/pyproject.toml ]; then \
+		cd ml && $(UV) run --locked ruff check . && $(UV) run --locked ruff format --check . && $(UV) run --locked pytest; \
+	else \
+		echo "ML is empty; checks are skipped."; \
+	fi

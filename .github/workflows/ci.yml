@@ -1,0 +1,78 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main, release/1.0.0]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  frontend:
+    name: Frontend
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Frontend not initialized
+        if: hashFiles('frontend/package.json') == ''
+        run: echo "::notice::Frontend is empty; checks are skipped."
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        if: hashFiles('frontend/package.json') != ''
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm --prefix frontend ci
+        if: hashFiles('frontend/package.json') != ''
+      - run: make frontend-check
+        if: hashFiles('frontend/package.json') != ''
+
+  backend:
+    name: Backend
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Backend not initialized
+        if: hashFiles('backend/go.mod') == ''
+        run: echo "::notice::Backend is empty; checks are skipped."
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7
+        if: hashFiles('backend/go.mod') != ''
+        with:
+          go-version-file: backend/go.mod
+          cache: false
+      - run: make backend-check
+        if: hashFiles('backend/go.mod') != ''
+
+  ml:
+    name: ML
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: ML not initialized
+        if: hashFiles('ml/pyproject.toml') == ''
+        run: echo "::notice::ML is empty; checks are skipped."
+      - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
+        if: hashFiles('ml/pyproject.toml') != ''
+        with:
+          version: "0.13.1"
+          enable-cache: true
+          cache-dependency-glob: ml/uv.lock
+      - run: uv sync --locked --project ml
+        if: hashFiles('ml/pyproject.toml') != ''
+      - run: make ml-check
+        if: hashFiles('ml/pyproject.toml') != ''
