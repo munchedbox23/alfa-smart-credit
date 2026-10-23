@@ -1,0 +1,247 @@
+package httpapi
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"io"
+	"log/slog"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/munchedbox23/alfa-smart-credit/backend/internal/core/domain"
+	"github.com/munchedbox23/alfa-smart-credit/backend/internal/core/port"
+	"github.com/munchedbox23/alfa-smart-credit/backend/internal/core/service"
+)
+
+type Deps struct {
+	Svc           *service.Service
+	Store         port.Store
+	Log           *slog.Logger
+	AllowedOrigin string
+	OpenAPI       []byte
+	Clock         port.Clock
+}
+
+type server struct{ Deps }
+
+type ctxKey int
+
+const requestIDKey ctxKey = 1
+
+func requestID(ctx context.Context) string {
+	s, _ := ctx.Value(requestIDKey).(string)
+	return s
+}
+
+type ErrorBody struct {
+	Code        string              `json:"code"`
+	Message     string              `json:"message"`
+	FieldErrors []domain.FieldError `json:"field_errors"`
+	RequestID   string              `json:"request_id"`
+	Retryable   bool                `json:"retryable"`
+}
+
+func NewRouter(d Deps) http.Handler {
+	s := &server{d}
+	mux := http.NewServeMux()
+	const p = "/api/v1"
+
+	mux.HandleFunc("GET "+p+"/healthz", s.healthz)
+	mux.HandleFunc("GET "+p+"/openapi.yaml", s.openapi)
+	mux.HandleFunc("GET "+p+"/demo-profiles", s.demoProfiles)
+	mux.HandleFunc("GET "+p+"/catalog", s.catalog)
+	mux.HandleFunc("POST "+p+"/auth/login", s.login)
+	mux.HandleFunc("POST "+p+"/demo-sessions", s.demoSession)
+
+	mux.HandleFunc("GET "+p+"/me", s.auth(s.me))
+	mux.HandleFunc("GET "+p+"/offers", s.auth(s.offers))
+	mux.HandleFunc("GET "+p+"/applications", s.auth(s.listApplications))
+	mux.HandleFunc("POST "+p+"/applications", s.auth(s.createApplication))
+	mux.HandleFunc("GET "+p+"/applications/{id}", s.auth(s.getApplication))
+	mux.HandleFunc("PATCH "+p+"/applications/{id}", s.auth(s.patchApplication))
+	mux.HandleFunc("POST "+p+"/applications/{id}/submit", s.auth(s.submit))
+	mux.HandleFunc("GET "+p+"/applications/{id}/events", s.auth(s.events))
+	mux.HandleFunc("POST "+p+"/applications/{id}/information-responses", s.auth(s.respond))
+	mux.HandleFunc("POST "+p+"/applications/{id}/offer/accept", s.auth(s.acceptOffer))
+	mux.HandleFunc("POST "+p+"/applications/{id}/offer/sign", s.auth(s.signOffer))
+	mux.HandleFunc("POST "+p+"/assistant/messages", s.auth(s.assistant))
+
+	mux.HandleFunc("GET "+p+"/manager/applications", s.auth(s.queue))
+	mux.HandleFunc("GET "+p+"/manager/metrics", s.auth(s.metrics))
+	mux.HandleFunc("POST "+p+"/manager/applications/{id}/claim", s.auth(s.claim))
+	mux.HandleFunc("POST "+p+"/manager/applications/{id}/information-requests", s.auth(s.requestInfo))
+	mux.HandleFunc("POST "+p+"/manager/applications/{id}/decision", s.auth(s.decide))
+	mux.HandleFunc("POST "+p+"/manager/applications/{id}/retry", s.auth(s.retry))
+
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		s.writeErr(w, r, &domain.Error{Kind: domain.KindNotFound, Code: "not_found", Message: "Маршрут не найден"})
+	})
+	return chain(mux, s.requestIDMW, s.recoverMW, s.corsMW, s.logMW)
+}
+
+func (s *server) writeJSON(w http.ResponseWriter, status int, v any) {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(v)
+}
+
+func httpStatus(k domain.Kind) int {
+	switch k {
+	case domain.KindBadRequest:
+		return http.StatusBadRequest
+	case domain.KindValidation:
+		return http.StatusUnprocessableEntity
+	case domain.KindUnauthorized:
+		return http.StatusUnauthorized
+	case domain.KindForbidden:
+		return http.StatusForbidden
+	case domain.KindNotFound:
+		return http.StatusNotFound
+	case domain.KindConflict:
+		return http.StatusConflict
+	}
+	return http.StatusInternalServerError
+}
+
+func (s *server) writeErr(w http.ResponseWriter, r *http.Request, err error) {
+	body := ErrorBody{Code: "internal", Message: "Внутренняя ошибка", FieldErrors: []domain.FieldError{}, Retryable: true, RequestID: requestID(r.Context())}
+	status := http.StatusInternalServerError
+	if de, ok := domain.AsError(err); ok {
+		status = httpStatus(de.Kind)
+		body.Code, body.Message, body.Retryable = de.Code, de.Message, de.Retryable
+		if de.Fields != nil {
+			body.FieldErrors = de.Fields
+		}
+	} else {
+		s.Log.Error("unhandled error", "err", err, "request_id", body.RequestID, "path", r.URL.Path)
+	}
+	s.writeJSON(w, status, body)
+}
+
+func decode(r *http.Request, dst any) error {
+	dec := json.NewDecoder(io.LimitReader(r.Body, 1<<20))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(dst); err != nil {
+		if errors.Is(err, io.EOF) {
+			return domain.BadRequest("Пустое тело запроса")
+		}
+		return domain.BadRequest("Некорректный JSON: " + err.Error())
+	}
+	return nil
+}
+
+func decodeOptional(r *http.Request, dst any) error {
+	if r.ContentLength == 0 {
+		return nil
+	}
+	if err := decode(r, dst); err != nil {
+		if de, ok := domain.AsError(err); ok && de.Message == "Пустое тело запроса" {
+			return nil
+		}
+		return err
+	}
+	return nil
+}
+
+func opKey(r *http.Request, bodyKey string) string {
+	if bodyKey != "" {
+		return bodyKey
+	}
+	return r.Header.Get("X-Operation-Key")
+}
+
+type authed func(w http.ResponseWriter, r *http.Request, a service.Actor)
+
+func (s *server) auth(h authed) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		tok := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
+		if tok == r.Header.Get("Authorization") {
+			tok = ""
+		}
+		a, err := s.Svc.Authenticate(r.Context(), tok)
+		if err != nil {
+			s.writeErr(w, r, err)
+			return
+		}
+		h(w, r, a)
+	}
+}
+
+func (s *server) result(w http.ResponseWriter, r *http.Request, status int, v any, err error) {
+	if err != nil {
+		s.writeErr(w, r, err)
+		return
+	}
+	s.writeJSON(w, status, v)
+}
+
+func chain(h http.Handler, mws ...func(http.Handler) http.Handler) http.Handler {
+	for _, mw := range mws {
+		h = mw(h)
+	}
+	return h
+}
+
+func (s *server) requestIDMW(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		id := r.Header.Get("X-Request-ID")
+		if id == "" || len(id) > 64 {
+			var b [8]byte
+			_, _ = rand.Read(b[:])
+			id = hex.EncodeToString(b[:])
+		}
+		w.Header().Set("X-Request-ID", id)
+		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), requestIDKey, id)))
+	})
+}
+
+func (s *server) recoverMW(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		defer func() {
+			if v := recover(); v != nil {
+				s.Log.Error("panic", "panic", v, "request_id", requestID(r.Context()))
+				s.writeErr(w, r, domain.Internal("Внутренняя ошибка"))
+			}
+		}()
+		next.ServeHTTP(w, r)
+	})
+}
+
+func (s *server) corsMW(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if s.AllowedOrigin != "" {
+			h := w.Header()
+			h.Set("Access-Control-Allow-Origin", s.AllowedOrigin)
+			h.Set("Vary", "Origin")
+			h.Set("Access-Control-Allow-Headers", "Authorization, Content-Type, X-Request-ID, X-Operation-Key")
+			h.Set("Access-Control-Allow-Methods", "GET, POST, PATCH, OPTIONS")
+			h.Set("Access-Control-Expose-Headers", "X-Request-ID")
+		}
+		if r.Method == http.MethodOptions {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+type statusWriter struct {
+	http.ResponseWriter
+	status int
+}
+
+func (sw *statusWriter) WriteHeader(c int) { sw.status = c; sw.ResponseWriter.WriteHeader(c) }
+
+func (s *server) logMW(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		start := time.Now()
+		sw := &statusWriter{ResponseWriter: w, status: http.StatusOK}
+		next.ServeHTTP(sw, r)
+		s.Log.Info("http", "method", r.Method, "path", r.URL.Path, "status", sw.status,
+			"ms", time.Since(start).Milliseconds(), "request_id", requestID(r.Context()))
+	})
+}

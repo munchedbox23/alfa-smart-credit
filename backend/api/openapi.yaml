@@ -1,0 +1,194 @@
+openapi: 3.0.3
+info:
+  title: Умный кредитный кабинет — API
+  version: 0.1.0
+  description: |
+    Демонстрационный API. Все условия и лимиты синтетические.
+    Деньги — целое число копеек, **строкой** (`"120000000"` = 1 200 000 ₽).
+    Изменяющие команды принимают `expected_version` и `operation_key` (или заголовок `X-Operation-Key`).
+    Повтор с тем же ключом и содержимым возвращает сохранённый результат; тот же ключ с другим содержимым — 409.
+servers:
+  - url: /api/v1
+components:
+  securitySchemes:
+    bearer: { type: http, scheme: bearer }
+  schemas:
+    Error:
+      type: object
+      required: [code, message, field_errors, request_id, retryable]
+      properties:
+        code: { type: string, example: validation_failed }
+        message: { type: string }
+        field_errors:
+          type: array
+          items:
+            type: object
+            properties: { field: { type: string }, code: { type: string }, message: { type: string } }
+        request_id: { type: string }
+        retryable: { type: boolean }
+    Money: { type: string, pattern: '^-?[0-9]+$', example: "120000000" }
+    Status:
+      type: string
+      enum: [DRAFT, SUBMITTED, AUTO_REVIEW, MANUAL_REVIEW, WAITING_FOR_CLIENT, APPROVED, REJECTED]
+    Form:
+      type: object
+      description: Поля формы по ТЗ. Неизвестные поля отклоняются.
+      properties:
+        need_purpose: { type: string, enum: [WORKING_CAPITAL, CASH_GAP, SEASONAL_PURCHASE, EQUIPMENT, OTHER] }
+        requested_amount: { $ref: '#/components/schemas/Money' }
+        requested_term_months: { type: integer }
+        funds_needed_by: { type: string, format: date }
+        not_urgent: { type: boolean }
+        desired_monthly_payment: { $ref: '#/components/schemas/Money' }
+        collateral_available: { type: boolean }
+        collateral_type: { type: string }
+        estimated_collateral_value: { $ref: '#/components/schemas/Money' }
+        tranche_term_months: { type: integer }
+        expected_receipt_amount: { $ref: '#/components/schemas/Money' }
+        expected_receipt_date: { type: string, format: date }
+        confirmed_monthly_receipts: { $ref: '#/components/schemas/Money' }
+        monthly_operating_expenses: { $ref: '#/components/schemas/Money' }
+        known_monthly_debt_payment: { $ref: '#/components/schemas/Money' }
+    LoginResult:
+      type: object
+      properties:
+        token: { type: string }
+        expires_at: { type: string, format: date-time }
+        user: { type: object }
+    Application: { type: object, description: "Карточка заявки; для менеджера содержит блок internal (проверки, этапы, ML/режим правил)" }
+  responses:
+    Err:
+      description: Ошибка
+      content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+security:
+  - bearer: []
+paths:
+  /healthz:
+    get: { security: [], summary: Проверка живости, responses: { '200': { description: ok }, '503': { description: БД недоступна } } }
+  /openapi.yaml:
+    get: { security: [], summary: Этот документ, responses: { '200': { description: yaml } } }
+  /demo-profiles:
+    get: { security: [], summary: Готовые демо-профили для входа с лендинга, responses: { '200': { description: "{items:[{id,role,label,company_name,phone}]}" } } }
+  /catalog:
+    get: { security: [], summary: Витрина лендинга — 7 вариантов 4 семейств без персональных лимитов, responses: { '200': { description: "{items:[Offer]}" } } }
+  /auth/login:
+    post:
+      security: []
+      summary: Вход по телефону и паролю (демо)
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [phone, password], properties: { phone: { type: string, example: "+79990000001" }, password: { type: string } } } } }
+      responses:
+        '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/LoginResult' } } } }
+        '401': { $ref: '#/components/responses/Err' }
+  /demo-sessions:
+    post:
+      security: []
+      summary: Быстрый вход в готовый демо-профиль
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [profile_id], properties: { profile_id: { type: string } } } } }
+      responses: { '201': { description: ok }, '400': { $ref: '#/components/responses/Err' } }
+  /me:
+    get: { summary: Профиль и компания, responses: { '200': { description: ok }, '401': { $ref: '#/components/responses/Err' } } }
+  /offers:
+    get: { summary: Продукты с персональными лимитами клиента, responses: { '200': { description: "{items:[Offer]}" } } }
+  /applications:
+    get: { summary: Мои заявки (клиент), responses: { '200': { description: "{items:[ApplicationListItem]}" } } }
+    post:
+      summary: Создать черновик по продукту (значения из калькулятора допустимы)
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [product_id], properties: { product_id: { type: string }, values: { $ref: '#/components/schemas/Form' }, operation_key: { type: string } } } } }
+      responses: { '201': { description: Application }, '422': { $ref: '#/components/responses/Err' } }
+  /applications/{id}:
+    parameters: [ { name: id, in: path, required: true, schema: { type: string } } ]
+    get: { summary: Карточка заявки, responses: { '200': { $ref: '#/components/schemas/Application' }, '404': { $ref: '#/components/responses/Err' } } }
+    patch:
+      summary: Сохранить черновик (обязательные поля могут быть пустыми)
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [expected_version, values], properties: { expected_version: { type: integer }, values: { $ref: '#/components/schemas/Form' } } } } }
+      responses: { '200': { description: Application }, '409': { $ref: '#/components/responses/Err' }, '422': { $ref: '#/components/responses/Err' } }
+  /applications/{id}/submit:
+    parameters: [ { name: id, in: path, required: true, schema: { type: string } } ]
+    post:
+      summary: Отправить заявку (снимок + статус + задание + событие в одной транзакции)
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [expected_version], properties: { expected_version: { type: integer }, operation_key: { type: string } } } } }
+      responses: { '202': { description: Application }, '409': { $ref: '#/components/responses/Err' }, '422': { $ref: '#/components/responses/Err' } }
+  /applications/{id}/events:
+    parameters: [ { name: id, in: path, required: true, schema: { type: string } } ]
+    get: { summary: История (клиенту — без внутренних событий), responses: { '200': { description: "{items:[Event]}" } } }
+  /applications/{id}/information-responses:
+    parameters: [ { name: id, in: path, required: true, schema: { type: string } } ]
+    post:
+      summary: Ответ на запрос менеджера (только запрошенные поля)
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [expected_version, values], properties: { expected_version: { type: integer }, operation_key: { type: string }, request_id: { type: string }, values: { $ref: '#/components/schemas/Form' } } } } }
+      responses: { '202': { description: Application }, '409': { $ref: '#/components/responses/Err' }, '422': { $ref: '#/components/responses/Err' } }
+  /applications/{id}/offer/accept:
+    parameters: [ { name: id, in: path, required: true, schema: { type: string } } ]
+    post: { summary: "Моделируемая выдача: принять предложение", responses: { '200': { description: Application }, '409': { $ref: '#/components/responses/Err' } } }
+  /applications/{id}/offer/sign:
+    parameters: [ { name: id, in: path, required: true, schema: { type: string } } ]
+    post: { summary: "Моделируемая выдача: подписать (деньги «зачисляет» worker)", responses: { '202': { description: Application }, '409': { $ref: '#/components/responses/Err' } } }
+  /assistant/messages:
+    post:
+      summary: Сообщение ИИ-ассистенту (пока заглушка за портом)
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [message], properties: { message: { type: string }, application_id: { type: string } } } } }
+      responses: { '200': { description: "{reply}" } }
+  /manager/applications:
+    get:
+      summary: Очередь менеджера
+      parameters:
+        - { name: status, in: query, schema: { type: string }, description: "через запятую" }
+        - { name: product_id, in: query, schema: { type: string } }
+        - { name: assignee, in: query, schema: { type: string, enum: [me, none] } }
+        - { name: technical_error, in: query, schema: { type: boolean } }
+      responses: { '200': { description: "{items:[ApplicationListItem]}" }, '403': { $ref: '#/components/responses/Err' } }
+  /manager/metrics:
+    get:
+      summary: Показатели очереди (период по submitted_at, date_from <= t < date_to)
+      parameters:
+        - { name: date_from, in: query, schema: { type: string } }
+        - { name: date_to, in: query, schema: { type: string } }
+      responses: { '200': { description: "Метрики; доля автоматических = null, если завершённых нет" } }
+  /manager/applications/{id}/claim:
+    parameters: [ { name: id, in: path, required: true, schema: { type: string } } ]
+    post: { summary: Взять заявку (атомарно), responses: { '200': { description: Application }, '409': { $ref: '#/components/responses/Err' } } }
+  /manager/applications/{id}/information-requests:
+    parameters: [ { name: id, in: path, required: true, schema: { type: string } } ]
+    post:
+      summary: Запросить сведения (один открытый запрос на заявку)
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [expected_version, requested_fields, reason_code, message], properties: { expected_version: { type: integer }, operation_key: { type: string }, requested_fields: { type: array, items: { type: string } }, reason_code: { type: string }, message: { type: string } } } } }
+      responses: { '201': { description: Application }, '409': { $ref: '#/components/responses/Err' }, '422': { $ref: '#/components/responses/Err' } }
+  /manager/applications/{id}/decision:
+    parameters: [ { name: id, in: path, required: true, schema: { type: string } } ]
+    post:
+      summary: Итоговое решение (источник и автор определяет сервер)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [expected_version, outcome, reason_code, client_explanation]
+              properties:
+                expected_version: { type: integer }
+                operation_key: { type: string }
+                outcome: { type: string, enum: [APPROVED, REJECTED] }
+                reason_code: { type: string }
+                client_explanation: { type: string }
+                internal_comment: { type: string }
+                approved_terms: { type: object, properties: { amount: { $ref: '#/components/schemas/Money' }, term_months: { type: integer } }, description: "Ставка берётся из продукта" }
+      responses: { '200': { description: Application }, '409': { $ref: '#/components/responses/Err' }, '422': { $ref: '#/components/responses/Err' } }
+  /manager/applications/{id}/retry:
+    parameters: [ { name: id, in: path, required: true, schema: { type: string } } ]
+    post: { summary: Повторить неуспешный этап, responses: { '202': { description: Application }, '409': { $ref: '#/components/responses/Err' } } }
