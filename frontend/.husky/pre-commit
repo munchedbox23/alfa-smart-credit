@@ -1,0 +1,12 @@
+set -e
+
+if git diff --cached --quiet -- frontend/; then
+  exit 0
+fi
+
+cd frontend
+npm run typecheck
+npm run lint
+npm run format:check
+npm test -- --runInBand
+npm run build

@@ -6,7 +6,11 @@ check: frontend-check backend-check ml-check
 
 frontend-check:
 	@if [ -f frontend/package.json ]; then \
-		npm --prefix frontend run check; \
+		npm --prefix frontend run typecheck && \
+		npm --prefix frontend run lint && \
+		npm --prefix frontend run format:check && \
+		npm --prefix frontend test -- --runInBand && \
+		npm --prefix frontend run build; \
 	else \
 		echo "Frontend is empty; checks are skipped."; \
 	fi
