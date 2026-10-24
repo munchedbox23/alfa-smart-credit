@@ -1,6 +1,6 @@
 import { Typography } from "@alfalab/core-components-typography";
 
-import { AppSidebar, type SidebarItem } from "@widgets/sidebar";
+import { AppSidebar, type ISidebarItem } from "@widgets/sidebar";
 
 import { RouteContent } from "../route-content";
 import { Container, Content, Header, Workspace } from "./styles";
@@ -8,7 +8,7 @@ import { Container, Content, Header, Workspace } from "./styles";
 interface IProps {
   title: string;
   homePath: string;
-  navigation: readonly SidebarItem[];
+  navigation: readonly ISidebarItem[];
 }
 
 export function MainLayout(props: IProps) {

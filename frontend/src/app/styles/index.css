@@ -21,12 +21,13 @@ body {
   min-height: 100dvh;
 }
 
-a {
+/* Только для обычных ссылок в тексте: у кнопок и ссылок-компонентов свои цвета */
+a:not([class]) {
   color: var(--color-light-text-info);
   text-underline-offset: 0.15em;
 }
 
-a:hover {
+a:not([class]):hover {
   color: var(--color-light-text-info-hover);
 }
 

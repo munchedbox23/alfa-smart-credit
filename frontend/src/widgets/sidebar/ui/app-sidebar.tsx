@@ -2,25 +2,34 @@ import { Button } from "@alfalab/core-components-button";
 import { Typography } from "@alfalab/core-components-typography";
 import { Link, NavLink } from "react-router-dom";
 
+import { BRAND_TEXT } from "@shared/constants";
+
 import { Container, Navigation, NavigationButton } from "./styles";
 
-export type SidebarItem = {
+const BUTTON_SIZE = {
+  small: 40,
+  medium: 48,
+} as const;
+
+export interface ISidebarItem {
   title: string;
   to: string;
-};
+}
 
-type AppSidebarProps = {
+interface IProps {
   title: string;
   homePath: string;
-  items: readonly SidebarItem[];
-};
+  items: readonly ISidebarItem[];
+}
 
-export function AppSidebar({ title, homePath, items }: AppSidebarProps) {
+export function AppSidebar(props: IProps) {
+  const { title, homePath, items } = props;
+
   return (
     <Container>
-      <Button Component={Link} href={homePath} view="text" size={40}>
+      <Button Component={Link} href={homePath} view="text" size={BUTTON_SIZE.small}>
         <Typography.Text color="accent" weight="bold">
-          Альфа · Для бизнеса
+          {BRAND_TEXT.sidebarName}
         </Typography.Text>
       </Button>
       <Typography.Text view="primary-small" color="secondary">
@@ -33,7 +42,7 @@ export function AppSidebar({ title, homePath, items }: AppSidebarProps) {
             Component={NavLink}
             href={to}
             view="transparent"
-            size={48}
+            size={BUTTON_SIZE.medium}
             block
             textResizing="fill"
           >
@@ -41,7 +50,7 @@ export function AppSidebar({ title, homePath, items }: AppSidebarProps) {
           </NavigationButton>
         ))}
       </Navigation>
-      <Button Component={Link} href={homePath} view="text" size={40}>
+      <Button Component={Link} href={homePath} view="text" size={BUTTON_SIZE.small}>
         На главную
       </Button>
     </Container>

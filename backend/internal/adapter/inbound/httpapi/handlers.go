@@ -32,7 +32,11 @@ func (s *server) demoProfiles(w http.ResponseWriter, r *http.Request) {
 
 func (s *server) catalog(w http.ResponseWriter, r *http.Request) {
 	v, err := s.Svc.Catalog(r.Context())
-	s.result(w, r, http.StatusOK, map[string]any{"items": v}, err)
+	if err != nil {
+		s.writeErr(w, r, err)
+		return
+	}
+	s.writeCacheableJSON(w, r, map[string]any{"items": v})
 }
 
 func (s *server) login(w http.ResponseWriter, r *http.Request) {

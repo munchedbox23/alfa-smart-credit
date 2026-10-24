@@ -8,6 +8,8 @@ import { RootRouteErrorBoundary, RouteErrorBoundary } from "./ui/route-error-bou
 import { RouteLoading } from "./ui/route-loading";
 
 const homePath = ROUTER_PATHS[PagesEnums.MAIN];
+const entrepreneurCabinetPath = ROUTER_PATHS[PagesEnums.ENTREPRENEUR_CABINET];
+const bankCabinetPath = ROUTER_PATHS[PagesEnums.BANK_CABINET];
 
 export const appRoutes: RouteObject[] = [
   {
@@ -18,7 +20,13 @@ export const appRoutes: RouteObject[] = [
     children: [
       {
         id: "public-layout",
-        element: <PublicLayout homePath={homePath} />,
+        element: (
+          <PublicLayout
+            homePath={homePath}
+            cabinetPath={entrepreneurCabinetPath}
+            bankPath={bankCabinetPath}
+          />
+        ),
         children: [
           {
             id: "public-content",
@@ -31,7 +39,7 @@ export const appRoutes: RouteObject[] = [
                   const { LandingPage } = await import(
                     /* webpackChunkName: "landing-page" */ "@pages/landing"
                   );
-                  return { Component: LandingPage };
+                  return { element: <LandingPage cabinetPath={entrepreneurCabinetPath} /> };
                 },
               },
               {
@@ -50,12 +58,12 @@ export const appRoutes: RouteObject[] = [
       },
       {
         id: "entrepreneur-layout",
-        path: ROUTER_PATHS[PagesEnums.ENTREPRENEUR_CABINET],
+        path: entrepreneurCabinetPath,
         element: (
           <MainLayout
             title="Кабинет предпринимателя"
             homePath={homePath}
-            navigation={[{ title: "Обзор", to: ROUTER_PATHS[PagesEnums.ENTREPRENEUR_CABINET] }]}
+            navigation={[{ title: "Обзор", to: entrepreneurCabinetPath }]}
           />
         ),
         children: [
@@ -79,12 +87,12 @@ export const appRoutes: RouteObject[] = [
       },
       {
         id: "bank-layout",
-        path: ROUTER_PATHS[PagesEnums.BANK_CABINET],
+        path: bankCabinetPath,
         element: (
           <MainLayout
             title="Кабинет сотрудника банка"
             homePath={homePath}
-            navigation={[{ title: "Обзор", to: ROUTER_PATHS[PagesEnums.BANK_CABINET] }]}
+            navigation={[{ title: "Обзор", to: bankCabinetPath }]}
           />
         ),
         children: [
