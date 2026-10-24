@@ -6,7 +6,7 @@
 
 Для подключения готовой заготовки CI:
 
-- Frontend: npm, lock-файл и скрипт `check`, который проверяет линтер, форматирование, типы, тесты и сборку.
+- Frontend: npm, lock-файл и команды проверки типов, линтера, форматирования, тестов и сборки. Локально их запускает Husky перед коммитом изменений frontend, в CI — `make frontend-check`.
 - Backend: Go-модуль. Общие команды — gofmt, go vet, go test с race detector и go build.
 - ML: uv, lock-файл, Ruff и pytest.
 
