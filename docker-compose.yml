@@ -1,0 +1,54 @@
+# Запуск всего: docker compose up -d --build
+# Открыть: http://localhost:${WEB_PORT:-8081}
+# Публичная ссылка через Cloudflare Tunnel: docker compose --profile tunnel up -d
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: credit
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-credit}
+      POSTGRES_DB: credit
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U credit -d credit"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    mem_limit: 512m
+
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      HTTP_ADDR: ":8080"
+      DATABASE_URL: postgres://credit:${POSTGRES_PASSWORD:-credit}@db:5432/credit?sslmode=disable
+      ASSESSMENT_MODE: ${ASSESSMENT_MODE:-RULES_ONLY}
+      ML_BASE_URL: ${ML_BASE_URL:-}
+      AUTO_MIGRATE: "true"
+      SEED_DEMO: "true"
+    mem_limit: 512m
+
+  frontend:
+    build: ./frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "${WEB_BIND:-127.0.0.1}:${WEB_PORT:-8081}:80"
+    mem_limit: 256m
+
+  tunnel:
+    profiles: ["tunnel"]
+    image: cloudflare/cloudflared:2025.2.1
+    restart: unless-stopped
+    command: tunnel --no-autoupdate --url http://frontend:80
+    depends_on:
+      - frontend
+
+volumes:
+  pgdata:

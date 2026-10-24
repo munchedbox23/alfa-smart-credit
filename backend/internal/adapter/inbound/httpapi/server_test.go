@@ -84,6 +84,30 @@ func (c *client) drain() {
 	}
 }
 
+func TestCatalogETag(t *testing.T) {
+	c := newClient(t)
+	get := func(etag string) *http.Response {
+		req, _ := http.NewRequest("GET", c.srv.URL+"/api/v1/catalog", nil)
+		if etag != "" {
+			req.Header.Set("If-None-Match", etag)
+		}
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		return resp
+	}
+	first := get("")
+	etag := first.Header.Get("ETag")
+	if first.StatusCode != 200 || etag == "" || first.Header.Get("Cache-Control") == "" {
+		t.Fatalf("first: %d etag=%q cache=%q", first.StatusCode, etag, first.Header.Get("Cache-Control"))
+	}
+	if second := get(etag); second.StatusCode != http.StatusNotModified {
+		t.Fatalf("revalidate: %d", second.StatusCode)
+	}
+}
+
 func TestPublicEndpoints(t *testing.T) {
 	c := newClient(t)
 	code, out := c.do("GET", "/healthz", "", nil)
