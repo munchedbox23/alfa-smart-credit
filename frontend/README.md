@@ -2,6 +2,8 @@
 
 React + TypeScript + Webpack 5. UI — Alfa Core, стили компонентов — styled-components. Node.js 24 и npm 11; nvm не требуется.
 Версии зависимостей зафиксированы в `package-lock.json`.
+Версия npm указана в `packageManager` файла `package.json` (`npm@11.6.2`);
+CI устанавливает её перед `npm ci`, чтобы использовать ту же версию, что и локально.
 
 ## Запуск
 
