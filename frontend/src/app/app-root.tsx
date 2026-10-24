@@ -1,7 +1,17 @@
-export function AppRoot() {
+import { RouterProvider, type RouterProviderProps } from "react-router-dom";
+
+import { AppErrorBoundary, AppProviders } from "./providers";
+
+interface IProps {
+  router: RouterProviderProps["router"];
+}
+
+export function AppRoot({ router }: IProps) {
   return (
-    <main>
-      <h1>Умный кредитный кабинет</h1>
-    </main>
+    <AppErrorBoundary homePath={router.basename ?? "/"}>
+      <AppProviders>
+        <RouterProvider router={router} />
+      </AppProviders>
+    </AppErrorBoundary>
   );
 }

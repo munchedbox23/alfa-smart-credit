@@ -12,14 +12,14 @@ export default (env: IBuildEnv = {}, argv: { mode?: BuildMode } = {}): Configura
 
   const port = Number(env.port ?? process.env.PORT ?? 3001);
   if (!Number.isInteger(port) || port < 1 || port > 65535) {
-    throw new Error("PORT must be an integer between 1 and 65535");
+    throw new Error("Порт задан неверно");
   }
 
   const apiProxyTarget =
     env.apiProxyTarget ?? process.env.API_PROXY_TARGET ?? "http://localhost:8080";
   const proxyUrl = new URL(apiProxyTarget);
   if (proxyUrl.protocol !== "http:" && proxyUrl.protocol !== "https:") {
-    throw new Error("API_PROXY_TARGET must be an HTTP(S) URL");
+    throw new Error("API_PROXY_TARGET должно начинаться с http[s]");
   }
 
   const paths: IBuildPaths = {

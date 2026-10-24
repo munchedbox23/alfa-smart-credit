@@ -19,6 +19,8 @@ module.exports = {
       },
     ],
   },
+
+  transformIgnorePatterns: ["/node_modules/(?!uuid/)"],
   moduleNameMapper: {
     "\\.module\\.css$": "identity-obj-proxy",
     "\\.css$": "<rootDir>/config/jest/styleMock.cjs",

@@ -10,6 +10,10 @@ export function buildModuleFederationPlugin() {
     filename: "remoteEntry.js",
     exposes: federationExposes,
     shared: {
+      "styled-components": {
+        singleton: true,
+        requiredVersion: dependencies["styled-components"],
+      },
       react: { singleton: true, requiredVersion: dependencies.react },
       "react-dom": { singleton: true, requiredVersion: dependencies["react-dom"] },
       "react-dom/client": {

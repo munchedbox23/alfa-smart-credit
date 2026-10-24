@@ -12,7 +12,11 @@ export function buildWebpackPlugins(options: IBuildOptions): WebpackPluginInstan
   const { isDevelopment, isServe, paths, apiUrl, analyze } = options;
 
   const plugins: WebpackPluginInstance[] = [
-    new HtmlWebpackPlugin({ template: paths.html }),
+    new HtmlWebpackPlugin({
+      template: paths.html,
+      favicon: `${paths.src}/shared/assets/icons/favicon.svg`,
+      publicPath: "/",
+    }),
     new webpack.DefinePlugin({
       __IS_DEV__: JSON.stringify(isDevelopment),
       __API_URL__: JSON.stringify(apiUrl),
