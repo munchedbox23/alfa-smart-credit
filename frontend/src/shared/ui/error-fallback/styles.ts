@@ -9,7 +9,7 @@ export const Surface = styled.section<{ $fullPage: boolean }>`
   background: var(--color-light-base-bg-secondary);
   border-radius: ${({ $fullPage }) => ($fullPage ? "0" : "var(--border-radius-24)")};
 
-  @media (max-width: 600px) {
+  @media (width <= 600px) {
     min-height: ${({ $fullPage }) => ($fullPage ? "100dvh" : "360px")};
     padding: var(--gap-16);
   }
@@ -29,7 +29,7 @@ export const Card = styled.div`
   box-shadow: var(--shadow-xs);
   text-align: center;
 
-  @media (max-width: 600px) {
+  @media (width <= 600px) {
     padding: var(--gap-24) var(--gap-16);
   }
 `;
@@ -54,7 +54,7 @@ export const Actions = styled.div`
   justify-content: center;
   gap: var(--gap-12);
 
-  @media (max-width: 600px) {
+  @media (width <= 600px) {
     flex-direction: column;
     width: 100%;
   }

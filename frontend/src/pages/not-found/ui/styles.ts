@@ -12,11 +12,11 @@ export const Page = styled.section`
   border-radius: var(--border-radius-32);
   background: var(--color-light-base-bg-secondary);
 
-  @media (max-width: 1023px) {
+  @media (width <= 1023px) {
     padding: var(--gap-32);
   }
 
-  @media (max-width: 767px) {
+  @media (width <= 767px) {
     grid-template-columns: minmax(0, 1fr);
     gap: var(--gap-24);
     min-height: auto;
@@ -32,7 +32,7 @@ export const Content = styled.div`
   gap: var(--gap-24);
   min-width: 0;
 
-  @media (max-width: 767px) {
+  @media (width <= 767px) {
     align-items: center;
     text-align: center;
   }
@@ -60,11 +60,11 @@ export const Actions = styled.div`
   flex-wrap: wrap;
   gap: var(--gap-12);
 
-  @media (max-width: 767px) {
+  @media (width <= 767px) {
     margin-top: 0;
   }
 
-  @media (max-width: 479px) {
+  @media (width <= 479px) {
     width: 100%;
 
     & > a {
@@ -91,7 +91,7 @@ export const IllustrationFrame = styled.div`
     height: auto;
   }
 
-  @media (max-width: 767px) {
+  @media (width <= 767px) {
     grid-row: 1;
     width: 100%;
     max-width: 400px;

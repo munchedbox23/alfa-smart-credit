@@ -23,6 +23,8 @@ npm run build:dev      # development без запуска сервера
 npm run build:analyze  # build/bundle-report.html
 npm run typecheck
 npm run lint
+npm run lint:styles
+npm run lint:styles:fix # автоматическое исправление стилей
 npm run format:check
 npm run test
 ```
@@ -34,7 +36,7 @@ Jest настроен через SWC, Testing Library, jsdom и моки CSS Mod
 
 Husky подключается автоматически после `npm install` или `npm ci`.
 Перед коммитом с изменениями в `frontend/` запускаются проверка типов, ESLint,
-Prettier, тесты и production-сборка. Коммиты только backend/ML не запускают эти проверки.
+Stylelint, Prettier, тесты и production-сборка. Коммиты только backend/ML не запускают эти проверки.
 Для запуска всего набора вручную используйте `make frontend-check` из корня репозитория.
 В CI выполняется та же команда; установка Git hooks отключена через `HUSKY=0`.
 Настройки приложения, тестов и сборки объединены в одном `tsconfig.json`.
@@ -53,6 +55,16 @@ Prettier, тесты и production-сборка. Коммиты только bac
   `@features`, `@entities`, `@shared` и их вложенные пути.
 
 ## Стили и токены Alfa Core
+
+Stylelint настроен в `stylelint.config.mjs` на основе `stylelint-config-standard`.
+Проверяются CSS и стили внутри JS/TS/JSX/TSX в `src/`. Для tagged template literals
+используется `postcss-styled-syntax` через `overrides`, для `.css` — обычный CSS-парсер.
+Команда `npm run lint:styles` выполняет проверку, `npm run lint:styles:fix` — доступные
+автоисправления. Форматирование остаётся задачей Prettier. Stylelint также запускается
+в Husky и через `make frontend-check`, который используется в CI.
+Последовательные fallback-декларации с разным синтаксисом (`100vh` → `100dvh`) разрешены,
+остальные дубликаты проверяются. Для `-webkit-text-size-adjust` оставлено точечное исключение.
+Медиазапросы записываем в современном виде: `@media (width <= 767px)`.
 
 Общие стили подключаются один раз в `src/bootstrap.tsx` через `app/styles/index.css`:
 

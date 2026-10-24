@@ -7,7 +7,7 @@ export const Container = styled.div`
   min-height: 100dvh;
   background: var(--color-light-base-bg-secondary);
 
-  @media (max-width: 767px) {
+  @media (width <= 767px) {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto 1fr;
   }
@@ -33,7 +33,7 @@ export const Content = styled.main`
   padding: var(--app-page-padding);
   overflow-wrap: anywhere;
 
-  @media (max-width: 600px) {
+  @media (width <= 600px) {
     padding: var(--gap-16);
   }
 `;

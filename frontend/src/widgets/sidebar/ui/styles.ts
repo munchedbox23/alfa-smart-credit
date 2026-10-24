@@ -10,7 +10,7 @@ export const Container = styled.aside`
   background: var(--color-light-base-bg-primary);
   border-right: 1px solid var(--color-light-neutral-translucent-200);
 
-  @media (max-width: 767px) {
+  @media (width <= 767px) {
     gap: var(--gap-12);
     border-right: 0;
     border-bottom: 1px solid var(--color-light-neutral-translucent-200);
