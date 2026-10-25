@@ -1,0 +1,184 @@
+[
+  {
+    "alias": "mayak",
+    "user_id": "00000000-0000-4000-8000-000000000101",
+    "company_id": "00000000-0000-4000-8000-000000000001",
+    "name": "ООО «Пекарня Маяк»",
+    "legal_form": "ООО",
+    "activity": "Производство хлеба и розничная торговля",
+    "region": "Москва",
+    "registration_date": "2019-03-12",
+    "business_active": true,
+    "current_overdue": false,
+    "financials": {
+      "confirmed_monthly_receipts": "3000000.00",
+      "monthly_operating_expenses": "2000000.00",
+      "known_monthly_debt_payment": "200000.00",
+      "period": "апрель–сентябрь 2026",
+      "source": "BANK_ACCOUNTS_SYNTHETIC",
+      "coverage": "ALL_BUSINESS",
+      "currency": "RUB"
+    },
+    "personal_limits": {
+      "credit_unsecured": "5000000.00",
+      "credit_secured": "10000000.00",
+      "line_revolving_unsecured": "3000000.00",
+      "overdraft": "1000000.00",
+      "business_card": "500000.00"
+    }
+  },
+  {
+    "alias": "vektor",
+    "user_id": "00000000-0000-4000-8000-000000000102",
+    "company_id": "00000000-0000-4000-8000-000000000002",
+    "name": "ООО «Вектор»",
+    "legal_form": "ООО",
+    "activity": "Оптовая торговля",
+    "region": "Санкт-Петербург",
+    "registration_date": "2016-09-01",
+    "business_active": false,
+    "current_overdue": false,
+    "financials": {
+      "confirmed_monthly_receipts": "1800000.00",
+      "monthly_operating_expenses": "1200000.00",
+      "known_monthly_debt_payment": "100000.00",
+      "period": "апрель–сентябрь 2026",
+      "source": "BANK_ACCOUNTS_SYNTHETIC",
+      "coverage": "ALL_BUSINESS",
+      "currency": "RUB"
+    },
+    "personal_limits": {
+      "credit_unsecured": "2000000.00",
+      "overdraft": "500000.00"
+    }
+  },
+  {
+    "alias": "anna",
+    "user_id": "00000000-0000-4000-8000-000000000103",
+    "company_id": "00000000-0000-4000-8000-000000000003",
+    "name": "ИП Анна Смирнова",
+    "legal_form": "ИП",
+    "activity": "Услуги общественного питания",
+    "region": "Казань",
+    "registration_date": "2021-05-20",
+    "business_active": true,
+    "current_overdue": false,
+    "financials": {
+      "confirmed_monthly_receipts": "2300000.00",
+      "monthly_operating_expenses": null,
+      "known_monthly_debt_payment": "100000.00",
+      "period": "апрель–сентябрь 2026",
+      "source": "BANK_ACCOUNTS_SYNTHETIC",
+      "coverage": "ALL_BUSINESS",
+      "currency": "RUB"
+    },
+    "personal_limits": {
+      "credit_unsecured": "3000000.00",
+      "business_card": "300000.00"
+    }
+  },
+  {
+    "alias": "vertikal",
+    "user_id": "00000000-0000-4000-8000-000000000104",
+    "company_id": "00000000-0000-4000-8000-000000000004",
+    "name": "ООО «Вертикаль»",
+    "legal_form": "ООО",
+    "activity": "Строительство",
+    "region": "Екатеринбург",
+    "registration_date": "2014-11-03",
+    "business_active": true,
+    "current_overdue": false,
+    "financials": {
+      "confirmed_monthly_receipts": "5000000.00",
+      "monthly_operating_expenses": "3400000.00",
+      "known_monthly_debt_payment": "300000.00",
+      "period": "апрель–сентябрь 2026",
+      "source": "BANK_ACCOUNTS_SYNTHETIC",
+      "coverage": "ALL_BUSINESS",
+      "currency": "RUB"
+    },
+    "personal_limits": {
+      "credit_unsecured": "12000000.00",
+      "credit_secured": "30000000.00",
+      "line_revolving_secured": "20000000.00"
+    }
+  },
+  {
+    "alias": "sezon",
+    "user_id": "00000000-0000-4000-8000-000000000105",
+    "company_id": "00000000-0000-4000-8000-000000000005",
+    "name": "ООО «Сезон»",
+    "legal_form": "ООО",
+    "activity": "Сезонная торговля",
+    "region": "Сочи",
+    "registration_date": "2018-02-14",
+    "business_active": true,
+    "current_overdue": false,
+    "financials": {
+      "confirmed_monthly_receipts": "1100000.00",
+      "monthly_operating_expenses": "1000000.00",
+      "known_monthly_debt_payment": "0.00",
+      "period": "апрель–сентябрь 2026",
+      "source": "BANK_ACCOUNTS_SYNTHETIC",
+      "coverage": "ALL_BUSINESS",
+      "currency": "RUB"
+    },
+    "personal_limits": {
+      "credit_unsecured": "3000000.00"
+    }
+  },
+  {
+    "alias": "mayak_signer",
+    "user_id": "00000000-0000-4000-8000-000000000106",
+    "company_id": "00000000-0000-4000-8000-000000000001",
+    "name": "ООО «Пекарня Маяк»",
+    "legal_form": "ООО",
+    "activity": "Производство хлеба и розничная торговля",
+    "region": "Москва",
+    "registration_date": "2019-03-12",
+    "business_active": true,
+    "current_overdue": false,
+    "financials": {
+      "confirmed_monthly_receipts": "3000000.00",
+      "monthly_operating_expenses": "2000000.00",
+      "known_monthly_debt_payment": "200000.00",
+      "period": "апрель–сентябрь 2026",
+      "source": "BANK_ACCOUNTS_SYNTHETIC",
+      "coverage": "ALL_BUSINESS",
+      "currency": "RUB"
+    },
+    "personal_limits": {
+      "credit_unsecured": "5000000.00",
+      "credit_secured": "10000000.00",
+      "line_revolving_unsecured": "3000000.00",
+      "overdraft": "1000000.00",
+      "business_card": "500000.00"
+    }
+  },
+  {
+    "alias": "vertikal_signer",
+    "user_id": "00000000-0000-4000-8000-000000000107",
+    "company_id": "00000000-0000-4000-8000-000000000004",
+    "name": "ООО «Вертикаль»",
+    "legal_form": "ООО",
+    "activity": "Строительство",
+    "region": "Екатеринбург",
+    "registration_date": "2014-11-03",
+    "business_active": true,
+    "current_overdue": false,
+    "financials": {
+      "confirmed_monthly_receipts": "5000000.00",
+      "monthly_operating_expenses": "3400000.00",
+      "known_monthly_debt_payment": "300000.00",
+      "period": "апрель–сентябрь 2026",
+      "source": "BANK_ACCOUNTS_SYNTHETIC",
+      "coverage": "ALL_BUSINESS",
+      "currency": "RUB"
+    },
+    "personal_limits": {
+      "credit_unsecured": "12000000.00",
+      "credit_secured": "30000000.00",
+      "line_revolving_secured": "20000000.00"
+    }
+  }
+]

@@ -1,0 +1,2 @@
+prune src/models
+global-exclude *.gguf

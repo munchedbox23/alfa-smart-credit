@@ -1,0 +1,50 @@
+[project]
+name = "alfa-credit-assistance"
+version = "0.1.0"
+description = "Local credit assistant with MCP tools and explicit bank/ML mocks"
+readme = "README.md"
+requires-python = ">=3.12,<3.14"
+dependencies = [
+    "fastapi>=0.115,<1",
+    "httpx>=0.28,<1",
+    "mcp>=1.30,<2",
+    "pydantic>=2.10,<3",
+    "pydantic-settings>=2.7,<3",
+    "starlette>=1.10,<2",
+    "uvicorn>=0.34,<1",
+]
+
+[dependency-groups]
+dev = ["pytest>=8,<10", "pytest-asyncio>=0.25,<2", "ruff>=0.11,<1"]
+
+[project.scripts]
+credit-assistant = "assistance.cli:main"
+credit-assistant-api = "assistance.api:main"
+credit-assistant-mcp = "assistance.mcp_server:main"
+
+[build-system]
+requires = ["setuptools>=77,<82"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["assistance"]
+package-dir = { assistance = "src" }
+include-package-data = false
+
+[tool.setuptools.package-data]
+assistance = ["data/*.json"]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "ASYNC"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["assistance"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+

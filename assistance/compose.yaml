@@ -1,0 +1,123 @@
+name: alfa-credit-assistance
+
+services:
+  llm:
+    image: ghcr.io/ggml-org/llama.cpp:server-b11870
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        if [ ! -s /models/Qwen3-4B-Q4_K_M.gguf ]; then
+          set -- "$$@" --model-url https://huggingface.co/Qwen/Qwen3-4B-GGUF/resolve/bc640142c66e1fdd12af0bd68f40445458f3869b/Qwen3-4B-Q4_K_M.gguf
+        fi
+        exec /app/llama-server "$$@"
+      - llama-server
+    command:
+      - --model
+      # Weights land in ./src/models. The first start downloads this file once.
+      - /models/Qwen3-4B-Q4_K_M.gguf
+      - --alias
+      # Name the assistant sends as the chat model. Change both this and ASSISTANCE_MODEL together.
+      - ${ASSISTANCE_MODEL:-qwen3-4b}
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8080"
+      -       --ctx-size
+      # Token window. 8192 fills a 4GB GTX 1650 together with Qwen3-4B Q4. Do not raise it.
+      - ${ASSISTANCE_CONTEXT_LENGTH:-8192}
+      - --parallel
+      # One completion at a time. The assistant already serializes model calls.
+      - "1"
+      - --batch-size
+      - "256"
+      - --ubatch-size
+      - "128"
+      - --jinja
+      - --reasoning
+      # Qwen thinking is off so tool calls stay in the normal reply.
+      - "off"
+    environment:
+      # CPU build. compose.override.yaml replaces this with GPU layers when NVIDIA is present.
+      LLAMA_ARG_N_GPU_LAYERS: "0"
+    volumes:
+      # Host directory for the GGUF. Kept out of the Python image.
+      - ./src/models:/models
+    ports:
+      - "127.0.0.1:8080:8080"
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://127.0.0.1:8080/health"]
+      interval: 5s
+      timeout: 5s
+      start_period: 20m
+      retries: 24
+
+  mcp-tools:
+    image: alfa-credit-assistance:local
+    pull_policy: never
+    command: ["credit-assistant-mcp"]
+    environment:
+      ASSISTANCE_MCP_HOST: 0.0.0.0
+      ASSISTANCE_MCP_PORT: "8002"
+      # Empty token means the process creates one shared key in the volume below.
+      ASSISTANCE_MCP_TOKEN: ${ASSISTANCE_MCP_TOKEN:-}
+      ASSISTANCE_MCP_TOKEN_FILE: /run/assistance/mcp-token
+    volumes:
+      # Same volume is mounted read-only into the assistance service.
+      - mcp-key:/run/assistance
+    ports:
+      - "127.0.0.1:8002:8002"
+    healthcheck:
+      test:
+        - CMD
+        - .venv/bin/python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8002/healthz', timeout=3)"
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  assistance:
+    image: alfa-credit-assistance:local
+    build: .
+    depends_on:
+      llm:
+        condition: service_healthy
+      mcp-tools:
+        condition: service_healthy
+    environment:
+      ASSISTANCE_HOST: 0.0.0.0
+      ASSISTANCE_PORT: "8001"
+      # In-network addresses. Do not point these at 127.0.0.1 inside the container.
+      ASSISTANCE_LLAMA_URL: http://llm:8080
+      ASSISTANCE_MCP_URL: http://mcp-tools:8002/mcp
+      ASSISTANCE_MCP_TOKEN: ${ASSISTANCE_MCP_TOKEN:-}
+      ASSISTANCE_MCP_TOKEN_FILE: /run/assistance/mcp-token
+      # Must match the llama-server --alias above.
+      ASSISTANCE_MODEL: ${ASSISTANCE_MODEL:-qwen3-4b}
+      # Must match --ctx-size above. Leave it at 8192 on a 4GB GPU.
+      ASSISTANCE_CONTEXT_LENGTH: ${ASSISTANCE_CONTEXT_LENGTH:-8192}
+      # Cap on one model completion. 512 is enough for a short demo answer and finishes sooner.
+      ASSISTANCE_MAX_OUTPUT_TOKENS: ${ASSISTANCE_MAX_OUTPUT_TOKENS:-512}
+      # CPU fallback. compose.override.yaml sets 120 when the GPU file is applied.
+      ASSISTANCE_TIMEOUT_SECONDS: ${ASSISTANCE_TIMEOUT_SECONDS:-600}
+      # Stop a turn after this many tool calls.
+      ASSISTANCE_MAX_TOOL_CALLS: ${ASSISTANCE_MAX_TOOL_CALLS:-4}
+      # Completed turns kept in memory for the next prompt.
+      ASSISTANCE_HISTORY_TURNS: ${ASSISTANCE_HISTORY_TURNS:-3}
+    volumes:
+      - mcp-key:/run/assistance:ro
+    ports:
+      - "127.0.0.1:8001:8001"
+    healthcheck:
+      test:
+        - CMD
+        - .venv/bin/python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/healthz', timeout=3)"
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+volumes:
+  mcp-key:

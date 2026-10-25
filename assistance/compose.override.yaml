@@ -1,0 +1,20 @@
+services:
+  assistance:
+    environment:
+      ASSISTANCE_TIMEOUT_SECONDS: ${ASSISTANCE_TIMEOUT_SECONDS:-120}
+  llm:
+    # CUDA 12 retains support for the GTX 1650 (compute capability 7.5).
+    image: ghcr.io/ggml-org/llama.cpp:server-cuda-b11870
+    environment:
+      LLAMA_ARG_N_GPU_LAYERS: ${ASSISTANCE_GPU_LAYERS:-auto}
+      LLAMA_ARG_FIT_TARGET: "256"
+      LLAMA_ARG_CACHE_TYPE_K: q8_0
+      LLAMA_ARG_CACHE_TYPE_V: q8_0
+      LLAMA_ARG_FLASH_ATTN: "on"
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
