@@ -11,7 +11,6 @@ import (
 	"log/slog"
 	"net/http"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/munchedbox23/alfa-smart-credit/backend/internal/core/domain"
@@ -56,7 +55,9 @@ func NewRouter(d Deps) http.Handler {
 	mux.HandleFunc("GET "+p+"/openapi.yaml", s.openapi)
 	mux.HandleFunc("GET "+p+"/demo-profiles", s.demoProfiles)
 	mux.HandleFunc("GET "+p+"/catalog", s.catalog)
+	mux.HandleFunc("GET "+p+"/documents/privacy", s.privacyDocument)
 	mux.HandleFunc("POST "+p+"/auth/login", s.login)
+	mux.HandleFunc("POST "+p+"/auth/logout", s.logout)
 	mux.HandleFunc("POST "+p+"/demo-sessions", s.demoSession)
 
 	mux.HandleFunc("GET "+p+"/me", s.auth(s.me))
@@ -183,9 +184,10 @@ type authed func(w http.ResponseWriter, r *http.Request, a service.Actor)
 
 func (s *server) auth(h authed) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		tok := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
-		if tok == r.Header.Get("Authorization") {
-			tok = ""
+		tok, fromCookie := requestToken(r)
+		if fromCookie && !isSafeMethod(r.Method) && !s.sameOrigin(r) {
+			s.writeErr(w, r, &domain.Error{Kind: domain.KindForbidden, Code: "csrf_rejected", Message: "Запрос отправлен с другого сайта"})
+			return
 		}
 		a, err := s.Svc.Authenticate(r.Context(), tok)
 		if err != nil {
@@ -242,7 +244,7 @@ func (s *server) corsMW(next http.Handler) http.Handler {
 			h := w.Header()
 			h.Set("Access-Control-Allow-Origin", s.AllowedOrigin)
 			h.Set("Vary", "Origin")
-			h.Set("Access-Control-Allow-Headers", "Authorization, Content-Type, X-Request-ID, X-Operation-Key")
+			h.Set("Access-Control-Allow-Headers", "Authorization, Content-Type, X-Request-ID, X-Operation-Key, X-Auth-Mode")
 			h.Set("Access-Control-Allow-Methods", "GET, POST, PATCH, OPTIONS")
 			h.Set("Access-Control-Expose-Headers", "X-Request-ID")
 		}

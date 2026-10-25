@@ -14,6 +14,7 @@ import (
 type data struct {
 	users       map[string]domain.User
 	sessions    map[string]domain.Session
+	consents    []domain.Consent
 	companies   map[string]domain.Company
 	products    map[string]domain.Product
 	offers      map[string]domain.Offer
@@ -48,6 +49,7 @@ func (d *data) clone() *data {
 	c.users, c.sessions, c.companies = maps.Clone(d.users), maps.Clone(d.sessions), maps.Clone(d.companies)
 	c.products, c.offers, c.apps = maps.Clone(d.products), maps.Clone(d.offers), maps.Clone(d.apps)
 	c.snapshots, c.decisions, c.disb, c.ops = maps.Clone(d.snapshots), maps.Clone(d.decisions), maps.Clone(d.disb), maps.Clone(d.ops)
+	c.consents = slices.Clone(d.consents)
 	c.stageRuns, c.checks, c.assessments = slices.Clone(d.stageRuns), slices.Clone(d.checks), slices.Clone(d.assessments)
 	c.infoReqs, c.events, c.jobs = slices.Clone(d.infoReqs), slices.Clone(d.events), slices.Clone(d.jobs)
 	if d.policy != nil {
@@ -91,7 +93,7 @@ func (s *Store) Tx(ctx context.Context, fn func(port.Repos) error) error {
 func (s *Store) build(l locker) port.Repos {
 	b := base{s: s, l: l}
 	return port.Repos{
-		Users: &users{b}, Sessions: &sessions{b}, Companies: &companies{b}, Products: &products{b},
+		Users: &users{b}, Sessions: &sessions{b}, Consents: &consents{b}, Companies: &companies{b}, Products: &products{b},
 		Offers: &offers{b}, Policies: &policies{b}, Applications: &applications{b}, Snapshots: &snapshots{b},
 		StageRuns: &stageRuns{b}, Checks: &checks{b}, Assessments: &assessments{b}, InfoRequests: &infoRequests{b},
 		Decisions: &decisions{b}, Events: &events{b}, Jobs: &jobs{b}, Disbursements: &disbursements{b},
@@ -176,6 +178,30 @@ func (r *sessions) ByTokenHash(_ context.Context, h string) (domain.Session, err
 		return s, nil
 	}
 	return domain.Session{}, domain.ErrNotFound
+}
+
+func (r *sessions) DeleteByTokenHash(_ context.Context, h string) error {
+	defer r.lock()()
+	delete(r.d().sessions, h)
+	return nil
+}
+
+type consents struct{ base }
+
+func (r *consents) Create(_ context.Context, c domain.Consent) error {
+	defer r.lock()()
+	r.d().consents = append(r.d().consents, c)
+	return nil
+}
+func (r *consents) ListByUser(_ context.Context, userID string) ([]domain.Consent, error) {
+	defer r.lock()()
+	var out []domain.Consent
+	for _, c := range r.d().consents {
+		if c.UserID == userID {
+			out = append(out, c)
+		}
+	}
+	return out, nil
 }
 
 type companies struct{ base }

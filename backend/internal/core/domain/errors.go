@@ -53,6 +53,12 @@ func Validation(fields ...FieldError) *Error {
 	return &Error{Kind: KindValidation, Code: "validation_failed", Message: "Проверьте выделенные поля", Fields: fields}
 }
 
+func ConsentRequired() *Error {
+	msg := "Подтвердите согласие на обработку персональных данных"
+	return &Error{Kind: KindValidation, Code: "consent_required", Message: msg,
+		Fields: []FieldError{{Field: "consent", Code: "required", Message: msg}}}
+}
+
 func AsError(err error) (*Error, bool) {
 	var e *Error
 	if errors.As(err, &e) {

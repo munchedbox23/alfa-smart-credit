@@ -1,12 +1,14 @@
 package httpapi
 
 import (
+	"net"
 	"net/http"
 	"strings"
 	"time"
 
 	"github.com/munchedbox23/alfa-smart-credit/backend/internal/core/domain"
 	"github.com/munchedbox23/alfa-smart-credit/backend/internal/core/service"
+	"github.com/munchedbox23/alfa-smart-credit/backend/internal/legal"
 	"github.com/munchedbox23/alfa-smart-credit/backend/internal/money"
 )
 
@@ -43,13 +45,68 @@ func (s *server) login(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Phone    string `json:"phone"`
 		Password string `json:"password"`
+		Remember bool   `json:"remember"`
+		Consent  *struct {
+			DocumentType    string `json:"document_type"`
+			DocumentVersion string `json:"document_version"`
+		} `json:"consent"`
 	}
 	if err := decode(r, &in); err != nil {
 		s.writeErr(w, r, err)
 		return
 	}
-	v, err := s.Svc.Login(r.Context(), in.Phone, in.Password)
-	s.result(w, r, http.StatusOK, v, err)
+	var consent *service.ConsentInput
+	if in.Consent != nil {
+		consent = &service.ConsentInput{DocumentType: in.Consent.DocumentType, DocumentVersion: in.Consent.DocumentVersion}
+	}
+	meta := service.ConsentMeta{IP: clientIP(r), UserAgent: truncate(r.UserAgent(), 300)}
+	v, err := s.Svc.Login(r.Context(), in.Phone, in.Password, in.Remember, consent, meta)
+	if err != nil {
+		s.writeErr(w, r, err)
+		return
+	}
+	s.writeJSON(w, http.StatusOK, s.startSession(w, r, v, in.Remember))
+}
+
+func (s *server) logout(w http.ResponseWriter, r *http.Request) {
+	token, _ := requestToken(r)
+	if err := s.Svc.Logout(r.Context(), token); err != nil {
+		s.writeErr(w, r, err)
+		return
+	}
+	s.clearSessionCookie(w, r)
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (s *server) privacyDocument(w http.ResponseWriter, r *http.Request) {
+	doc, err := legal.Privacy()
+	if err != nil {
+		s.writeErr(w, r, domain.Internal("документ недоступен"))
+		return
+	}
+	s.writeCacheableJSON(w, r, doc)
+}
+
+func clientIP(r *http.Request) string {
+	if ip := strings.TrimSpace(r.Header.Get("CF-Connecting-IP")); ip != "" {
+		return ip
+	}
+	if forwarded := r.Header.Get("X-Forwarded-For"); forwarded != "" {
+		first, _, _ := strings.Cut(forwarded, ",")
+		return strings.TrimSpace(first)
+	}
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		return r.RemoteAddr
+	}
+	return host
+}
+
+func truncate(s string, n int) string {
+	if r := []rune(s); len(r) > n {
+		return string(r[:n])
+	}
+	return s
 }
 
 func (s *server) demoSession(w http.ResponseWriter, r *http.Request) {
@@ -61,7 +118,11 @@ func (s *server) demoSession(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	v, err := s.Svc.DemoSession(r.Context(), in.ProfileID)
-	s.result(w, r, http.StatusCreated, v, err)
+	if err != nil {
+		s.writeErr(w, r, err)
+		return
+	}
+	s.writeJSON(w, http.StatusCreated, s.startSession(w, r, v, false))
 }
 
 func (s *server) me(w http.ResponseWriter, r *http.Request, a service.Actor) {

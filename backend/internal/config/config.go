@@ -20,6 +20,7 @@ type Config struct {
 	SeedDemo       bool
 	AllowedOrigin  string
 	SessionTTL     time.Duration
+	RememberTTL    time.Duration
 	RunWorker      bool
 }
 
@@ -47,6 +48,11 @@ func Load() (Config, error) {
 		return c, err
 	}
 	c.SessionTTL = ttl * 3600
+	rememberDays, err := seconds("SESSION_REMEMBER_DAYS", 30)
+	if err != nil {
+		return c, err
+	}
+	c.RememberTTL = rememberDays * 24 * 3600
 	n, err := strconv.Atoi(env("MAX_ATTEMPTS", "2"))
 	if err != nil || n < 1 {
 		return c, fmt.Errorf("MAX_ATTEMPTS: положительное целое")

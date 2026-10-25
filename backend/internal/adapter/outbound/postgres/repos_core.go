@@ -68,6 +68,37 @@ func (r *sessions) ByTokenHash(ctx context.Context, h string) (domain.Session, e
 	return s, mapErr(err)
 }
 
+func (r *sessions) DeleteByTokenHash(ctx context.Context, h string) error {
+	_, err := r.q.Exec(ctx, `DELETE FROM sessions WHERE token_hash = $1`, h)
+	return mapErr(err)
+}
+
+type consents struct{ base }
+
+func (r *consents) Create(ctx context.Context, c domain.Consent) error {
+	_, err := r.q.Exec(ctx, `INSERT INTO consents (id, user_id, document_type, document_version, accepted_at, ip, user_agent)
+		VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+		c.ID, c.UserID, c.DocumentType, c.DocumentVersion, c.AcceptedAt, c.IP, c.UserAgent)
+	return mapErr(err)
+}
+func (r *consents) ListByUser(ctx context.Context, userID string) ([]domain.Consent, error) {
+	rows, err := r.q.Query(ctx, `SELECT id, user_id, document_type, document_version, accepted_at, ip, user_agent
+		FROM consents WHERE user_id = $1 ORDER BY accepted_at`, userID)
+	if err != nil {
+		return nil, mapErr(err)
+	}
+	defer rows.Close()
+	var out []domain.Consent
+	for rows.Next() {
+		var c domain.Consent
+		if err := rows.Scan(&c.ID, &c.UserID, &c.DocumentType, &c.DocumentVersion, &c.AcceptedAt, &c.IP, &c.UserAgent); err != nil {
+			return nil, err
+		}
+		out = append(out, c)
+	}
+	return out, rows.Err()
+}
+
 type companies struct{ base }
 
 func (r *companies) ByID(ctx context.Context, id string) (domain.Company, error) {

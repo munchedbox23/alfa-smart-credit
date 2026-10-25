@@ -54,7 +54,7 @@ func (s *Store) Tx(ctx context.Context, fn func(port.Repos) error) error {
 func build(q dbtx) port.Repos {
 	b := base{q}
 	return port.Repos{
-		Users: &users{b}, Sessions: &sessions{b}, Companies: &companies{b}, Products: &products{b},
+		Users: &users{b}, Sessions: &sessions{b}, Consents: &consents{b}, Companies: &companies{b}, Products: &products{b},
 		Offers: &offers{b}, Policies: &policies{b}, Applications: &applications{b}, Snapshots: &snapshots{b},
 		StageRuns: &stageRuns{b}, Checks: &checks{b}, Assessments: &assessments{b}, InfoRequests: &infoRequests{b},
 		Decisions: &decisions{b}, Events: &events{b}, Jobs: &jobs{b}, Disbursements: &disbursements{b},
