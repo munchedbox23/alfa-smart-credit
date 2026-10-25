@@ -71,6 +71,7 @@ func NewRouter(d Deps) http.Handler {
 	mux.HandleFunc("POST "+p+"/applications/{id}/information-responses", s.auth(s.respond))
 	mux.HandleFunc("POST "+p+"/applications/{id}/offer/accept", s.auth(s.acceptOffer))
 	mux.HandleFunc("POST "+p+"/applications/{id}/offer/sign", s.auth(s.signOffer))
+	mux.HandleFunc("POST "+p+"/applications/{id}/offer/handoff", s.auth(s.handOffOffer))
 	mux.HandleFunc("POST "+p+"/assistant/messages", s.auth(s.assistant))
 
 	mux.HandleFunc("GET "+p+"/manager/applications", s.auth(s.queue))

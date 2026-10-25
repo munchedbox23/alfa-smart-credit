@@ -21,6 +21,7 @@ type User struct {
 	FullName     string
 	Position     string
 	CompanyID    string
+	CanSign      bool
 	Demo         bool
 	CreatedAt    time.Time
 }
@@ -54,6 +55,24 @@ type Company struct {
 	BusinessActive   bool
 	CurrentOverdue   bool
 	Financials       Financials
+	Task             FinancingTask
+}
+
+type FinancingTask struct {
+	Title           string           `json:"title"`
+	ShortTitle      string           `json:"short_title"`
+	Summary         string           `json:"summary"`
+	Recommendations []Recommendation `json:"recommendations"`
+}
+
+type Recommendation struct {
+	ProductID  string        `json:"product_id"`
+	Badge      string        `json:"badge"`
+	Purpose    string        `json:"purpose"`
+	Hint       string        `json:"hint"`
+	Reason     string        `json:"reason"`
+	Amount     money.Kopecks `json:"amount"`
+	TermMonths int           `json:"term_months"`
 }
 
 type ProductFamily string
@@ -380,6 +399,10 @@ type Disbursement struct {
 	AcceptedAt    *time.Time
 	SignedAt      *time.Time
 	DisbursedAt   *time.Time
+	HandedOffTo   string
+	HandedOffBy   string
+	HandedOffAt   *time.Time
+	SignedBy      string
 }
 
 type OperationRecord struct {

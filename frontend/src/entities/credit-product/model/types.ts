@@ -11,6 +11,8 @@ export interface ICreditProduct {
   revolving?: boolean;
   minAmount: number;
   maxAmount: number;
+  personalLimit?: number;
+  limitNote?: string;
   terms: readonly number[];
   rate: number;
   route: ProductRoute;
@@ -23,3 +25,27 @@ export interface ICreditProduct {
 
 export type ProductIllustration =
   "growth" | "secured" | "line" | "lineSecured" | "overdraft" | "card";
+
+export interface IFinancingTask {
+  title: string;
+  shortTitle: string;
+  summary: string;
+}
+
+export interface IRecommendation {
+  product: ICreditProduct;
+  rank: number;
+  badge: string;
+  purpose?: string;
+  hint?: string;
+  reason: string;
+  amount: number;
+  termMonths: number;
+  monthlyPayment?: number;
+}
+
+export interface IPersonalOffers {
+  products: ICreditProduct[];
+  task?: IFinancingTask;
+  recommendations: IRecommendation[];
+}

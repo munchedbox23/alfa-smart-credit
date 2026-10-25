@@ -371,9 +371,11 @@ func (r *disbursements) Get(ctx context.Context, appID string) (domain.Disbursem
 	var d domain.Disbursement
 	var st string
 	var terms []byte
-	err := r.q.QueryRow(ctx, `SELECT application_id, status, terms, created_at, accepted_at, signed_at, disbursed_at
+	err := r.q.QueryRow(ctx, `SELECT application_id, status, terms, created_at, accepted_at, signed_at, disbursed_at,
+		COALESCE(handed_off_to, ''), COALESCE(handed_off_by, ''), handed_off_at, COALESCE(signed_by, '')
 		FROM disbursements WHERE application_id = $1`, appID).
-		Scan(&d.ApplicationID, &st, &terms, &d.CreatedAt, &d.AcceptedAt, &d.SignedAt, &d.DisbursedAt)
+		Scan(&d.ApplicationID, &st, &terms, &d.CreatedAt, &d.AcceptedAt, &d.SignedAt, &d.DisbursedAt,
+			&d.HandedOffTo, &d.HandedOffBy, &d.HandedOffAt, &d.SignedBy)
 	if err != nil {
 		return d, mapErr(err)
 	}
@@ -382,11 +384,15 @@ func (r *disbursements) Get(ctx context.Context, appID string) (domain.Disbursem
 }
 
 func (r *disbursements) Upsert(ctx context.Context, d domain.Disbursement) error {
-	_, err := r.q.Exec(ctx, `INSERT INTO disbursements (application_id, status, terms, created_at, accepted_at, signed_at, disbursed_at)
-		VALUES ($1,$2,$3,$4,$5,$6,$7)
+	_, err := r.q.Exec(ctx, `INSERT INTO disbursements (application_id, status, terms, created_at, accepted_at, signed_at, disbursed_at,
+			handed_off_to, handed_off_by, handed_off_at, signed_by)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
 		ON CONFLICT (application_id) DO UPDATE SET status = EXCLUDED.status, terms = EXCLUDED.terms,
-			accepted_at = EXCLUDED.accepted_at, signed_at = EXCLUDED.signed_at, disbursed_at = EXCLUDED.disbursed_at`,
-		d.ApplicationID, string(d.Status), js(d.Terms), d.CreatedAt, d.AcceptedAt, d.SignedAt, d.DisbursedAt)
+			accepted_at = EXCLUDED.accepted_at, signed_at = EXCLUDED.signed_at, disbursed_at = EXCLUDED.disbursed_at,
+			handed_off_to = EXCLUDED.handed_off_to, handed_off_by = EXCLUDED.handed_off_by, handed_off_at = EXCLUDED.handed_off_at,
+			signed_by = EXCLUDED.signed_by`,
+		d.ApplicationID, string(d.Status), js(d.Terms), d.CreatedAt, d.AcceptedAt, d.SignedAt, d.DisbursedAt,
+		nz(d.HandedOffTo), nz(d.HandedOffBy), d.HandedOffAt, nz(d.SignedBy))
 	return mapErr(err)
 }
 

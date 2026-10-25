@@ -237,7 +237,7 @@ func TestPublicEndpoints(t *testing.T) {
 		t.Fatalf("catalog %d %v", code, out)
 	}
 	code, out = c.do("GET", "/demo-profiles", "", nil)
-	if code != 200 || len(out["items"].([]any)) != 7 {
+	if code != 200 || len(out["items"].([]any)) != 9 {
 		t.Fatalf("profiles %d %v", code, out)
 	}
 	resp, err := http.Get(c.srv.URL + "/api/v1/openapi.yaml")
@@ -337,10 +337,17 @@ func TestClientJourneyOverHTTP(t *testing.T) {
 		t.Fatalf("foreign access: %d", code)
 	}
 
-	if code, out = c.do("POST", "/applications/"+id+"/offer/accept", tok, nil); code != 200 {
-		t.Fatalf("accept %d %v", code, out)
+	if code, out = c.do("POST", "/applications/"+id+"/offer/accept", tok, nil); code != 403 {
+		t.Fatalf("representative must not accept: %d %v", code, out)
 	}
-	if code, out = c.do("POST", "/applications/"+id+"/offer/sign", tok, nil); code != 202 {
+	if code, out = c.do("POST", "/applications/"+id+"/offer/handoff", tok, nil); code != 200 {
+		t.Fatalf("handoff %d %v", code, out)
+	}
+	if h := out["disbursement"].(map[string]any)["hand_off"].(map[string]any); h["signer"].(map[string]any)["full_name"] != "Иван Петров" {
+		t.Fatalf("hand_off %v", h)
+	}
+	signer := c.login("+79990000006")
+	if code, out = c.do("POST", "/applications/"+id+"/offer/sign", signer, nil); code != 202 {
 		t.Fatalf("sign %d %v", code, out)
 	}
 	c.drain()

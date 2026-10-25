@@ -41,7 +41,7 @@ func (e *env) client(userID string) service.Actor {
 	if err != nil {
 		e.t.Fatal(err)
 	}
-	return service.Actor{UserID: u.ID, Role: u.Role, CompanyID: u.CompanyID}
+	return service.Actor{UserID: u.ID, Role: u.Role, CompanyID: u.CompanyID, CanSign: u.CanSign}
 }
 
 func (e *env) work() {
@@ -306,17 +306,18 @@ func TestSimulatedDisbursement(t *testing.T) {
 	a := e.client(seed.UserMayak)
 	v := e.submit(a, e.draft(a, seed.ProdCreditUnsecured, baseForm(1_200_000, 24)), "k")
 	e.work()
+	signer := e.client(seed.UserMayakSigner)
 	if _, err := e.svc.SignContract(e.ctx, a, service.OfferActionInput{ID: v.ID}); err == nil {
-		t.Fatal("sign before accept must fail")
+		t.Fatal("a representative without the signing right must not sign")
 	}
-	if _, err := e.svc.AcceptOffer(e.ctx, a, service.OfferActionInput{ID: v.ID}); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := e.svc.SignContract(e.ctx, a, service.OfferActionInput{ID: v.ID}); err != nil {
+	if _, err := e.svc.SignContract(e.ctx, signer, service.OfferActionInput{ID: v.ID}); err != nil {
 		t.Fatal(err)
 	}
 	if got := e.get(a, v.ID).Disbursement.Status; got != domain.DisbSigned {
 		t.Fatalf("before worker: %s", got)
+	}
+	if _, err := e.svc.SignContract(e.ctx, signer, service.OfferActionInput{ID: v.ID}); err == nil {
+		t.Fatal("repeated signing must be rejected")
 	}
 	e.work()
 	cv := e.get(a, v.ID)
@@ -580,7 +581,7 @@ func TestLoginAndDemoSession(t *testing.T) {
 		t.Fatal("unknown profile accepted")
 	}
 	profiles, _ := e.svc.DemoProfiles(e.ctx)
-	if len(profiles) != 7 {
+	if len(profiles) != 9 {
 		t.Fatalf("profiles = %d", len(profiles))
 	}
 }
@@ -596,6 +597,59 @@ func TestOffersPersonalLimits(t *testing.T) {
 	}
 	if offers[2].AmountLabel != "Желаемый лимит" || offers[2].HasAnnuity {
 		t.Fatalf("line offer = %+v", offers[2])
+	}
+}
+
+func TestOfferHandOffToSigner(t *testing.T) {
+	e := newEnv(t)
+	rep, signer := e.client(seed.UserMayak), e.client(seed.UserMayakSigner)
+	v := e.submit(rep, e.draft(rep, seed.ProdCreditUnsecured, baseForm(1_200_000, 24)), "k")
+	e.work()
+
+	cv := e.get(rep, v.ID)
+	if !contains(cv.AvailableActions, "hand_off") || contains(cv.AvailableActions, "sign") {
+		t.Fatalf("representative actions = %v", cv.AvailableActions)
+	}
+	if _, err := e.svc.HandOffOffer(e.ctx, signer, service.OfferActionInput{ID: v.ID}); err == nil {
+		t.Fatal("signer must not hand the offer off")
+	}
+	if _, err := e.svc.HandOffOffer(e.ctx, rep, service.OfferActionInput{ID: v.ID}); err != nil {
+		t.Fatal(err)
+	}
+	cv = e.get(rep, v.ID)
+	h := cv.Disbursement.HandOff
+	if h == nil || h.Signer.ID != seed.UserMayakSigner || h.By.ID != seed.UserMayak || contains(cv.AvailableActions, "hand_off") {
+		t.Fatalf("hand off = %+v actions=%v", h, cv.AvailableActions)
+	}
+	if _, err := e.svc.HandOffOffer(e.ctx, rep, service.OfferActionInput{ID: v.ID}); err == nil {
+		t.Fatal("second hand off must be rejected")
+	}
+
+	list, err := e.svc.ListApplications(e.ctx, signer)
+	if err != nil || len(list) != 1 || list[0].ID != v.ID {
+		t.Fatalf("signer must see the company applications: %+v %v", list, err)
+	}
+	if got := e.get(signer, v.ID).AvailableActions; !contains(got, "sign") {
+		t.Fatalf("signer actions = %v", got)
+	}
+}
+
+func TestPersonalOffersRecommendations(t *testing.T) {
+	e := newEnv(t)
+	view, err := e.svc.PersonalOffers(e.ctx, e.client(seed.UserMayak))
+	if err != nil || view.Task == nil || view.Task.ShortTitle != "Запас для новой точки" {
+		t.Fatalf("task = %+v %v", view.Task, err)
+	}
+	if len(view.Recommendations) != 3 || view.Recommendations[0].ProductID != seed.ProdCreditUnsecured || view.Recommendations[0].Rank != 1 {
+		t.Fatalf("recommendations = %+v", view.Recommendations)
+	}
+	if got := view.Recommendations[0].SuggestedAmount; got != 120_000_000 {
+		t.Fatalf("suggested amount = %d", got)
+	}
+
+	vertikal, err := e.svc.PersonalOffers(e.ctx, e.client(seed.UserVertikal))
+	if err != nil || len(vertikal.Recommendations) != 2 || vertikal.Recommendations[0].ProductID != seed.ProdLineRevSecured {
+		t.Fatalf("vertikal recommendations = %+v %v", vertikal.Recommendations, err)
 	}
 }
 

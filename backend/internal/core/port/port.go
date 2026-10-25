@@ -13,6 +13,7 @@ type UserRepo interface {
 	Upsert(ctx context.Context, u domain.User) error
 
 	ListDemo(ctx context.Context) ([]domain.User, error)
+	ListByCompany(ctx context.Context, companyID string) ([]domain.User, error)
 }
 
 type SessionRepo interface {
@@ -64,7 +65,7 @@ type ApplicationRepo interface {
 	Update(ctx context.Context, a domain.Application, expectedVersion int) (domain.Application, error)
 
 	UpdateNoBump(ctx context.Context, a domain.Application) error
-	ListByClient(ctx context.Context, clientID string) ([]domain.Application, error)
+	ListByCompany(ctx context.Context, companyID string) ([]domain.Application, error)
 	ListQueue(ctx context.Context, f QueueFilter) ([]domain.Application, error)
 
 	ListSubmittedBetween(ctx context.Context, from, to time.Time) ([]domain.Application, error)

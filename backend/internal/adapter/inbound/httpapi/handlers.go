@@ -131,8 +131,8 @@ func (s *server) me(w http.ResponseWriter, r *http.Request, a service.Actor) {
 }
 
 func (s *server) offers(w http.ResponseWriter, r *http.Request, a service.Actor) {
-	v, err := s.Svc.Offers(r.Context(), a)
-	s.result(w, r, http.StatusOK, map[string]any{"items": v}, err)
+	v, err := s.Svc.PersonalOffers(r.Context(), a)
+	s.result(w, r, http.StatusOK, v, err)
 }
 
 func (s *server) listApplications(w http.ResponseWriter, r *http.Request, a service.Actor) {
@@ -229,6 +229,16 @@ func (s *server) signOffer(w http.ResponseWriter, r *http.Request, a service.Act
 	}
 	v, err := s.Svc.SignContract(r.Context(), a, service.OfferActionInput{ID: r.PathValue("id"), OperationKey: opKey(r, in.OperationKey)})
 	s.result(w, r, http.StatusAccepted, v, err)
+}
+
+func (s *server) handOffOffer(w http.ResponseWriter, r *http.Request, a service.Actor) {
+	var in versioned
+	if err := decodeOptional(r, &in); err != nil {
+		s.writeErr(w, r, err)
+		return
+	}
+	v, err := s.Svc.HandOffOffer(r.Context(), a, service.OfferActionInput{ID: r.PathValue("id"), OperationKey: opKey(r, in.OperationKey)})
+	s.result(w, r, http.StatusOK, v, err)
 }
 
 func (s *server) assistant(w http.ResponseWriter, r *http.Request, a service.Actor) {

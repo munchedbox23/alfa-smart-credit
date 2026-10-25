@@ -1,5 +1,9 @@
 export { login } from "./api";
 export type { ILoginConsent } from "./api";
-export { mapUser } from "./lib";
+export { describeAccess, mapUser } from "./lib";
+export type { IAccessDescription } from "./lib";
 export { SessionProvider, useSession } from "./model";
-export type { ISessionUser, SessionStatus } from "./model";
+export type { ICompanyFinancials, ISessionCompany, ISessionUser, SessionStatus } from "./model";
+export { AccessCard } from "./ui/access-card";
+export { CompanyDetails } from "./ui/company-details";
+export { FinancialPicture } from "./ui/financial-picture";

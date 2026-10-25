@@ -11,12 +11,12 @@ import (
 
 type users struct{ base }
 
-const userCols = `id, phone, password_hash, role, full_name, position, COALESCE(company_id, ''), demo, created_at`
+const userCols = `id, phone, password_hash, role, full_name, position, COALESCE(company_id, ''), can_sign, demo, created_at`
 
 func scanUser(row interface{ Scan(...any) error }) (domain.User, error) {
 	var u domain.User
 	var role string
-	err := row.Scan(&u.ID, &u.Phone, &u.PasswordHash, &role, &u.FullName, &u.Position, &u.CompanyID, &u.Demo, &u.CreatedAt)
+	err := row.Scan(&u.ID, &u.Phone, &u.PasswordHash, &role, &u.FullName, &u.Position, &u.CompanyID, &u.CanSign, &u.Demo, &u.CreatedAt)
 	u.Role = domain.Role(role)
 	return u, mapErr(err)
 }
@@ -29,13 +29,29 @@ func (r *users) ByPhone(ctx context.Context, phone string) (domain.User, error) 
 }
 func (r *users) Upsert(ctx context.Context, u domain.User) error {
 	_, err := r.q.Exec(ctx, `
-		INSERT INTO users (id, phone, password_hash, role, full_name, position, company_id, demo)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+		INSERT INTO users (id, phone, password_hash, role, full_name, position, company_id, can_sign, demo)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
 		ON CONFLICT (id) DO UPDATE SET phone = EXCLUDED.phone, password_hash = EXCLUDED.password_hash,
 			role = EXCLUDED.role, full_name = EXCLUDED.full_name, position = EXCLUDED.position,
-			company_id = EXCLUDED.company_id, demo = EXCLUDED.demo`,
-		u.ID, u.Phone, u.PasswordHash, string(u.Role), u.FullName, u.Position, nz(u.CompanyID), u.Demo)
+			company_id = EXCLUDED.company_id, can_sign = EXCLUDED.can_sign, demo = EXCLUDED.demo`,
+		u.ID, u.Phone, u.PasswordHash, string(u.Role), u.FullName, u.Position, nz(u.CompanyID), u.CanSign, u.Demo)
 	return mapErr(err)
+}
+func (r *users) ListByCompany(ctx context.Context, companyID string) ([]domain.User, error) {
+	rows, err := r.q.Query(ctx, `SELECT `+userCols+` FROM users WHERE company_id = $1 ORDER BY phone`, companyID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []domain.User
+	for rows.Next() {
+		u, err := scanUser(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, u)
+	}
+	return out, rows.Err()
 }
 func (r *users) ListDemo(ctx context.Context) ([]domain.User, error) {
 	rows, err := r.q.Query(ctx, `SELECT `+userCols+` FROM users WHERE demo ORDER BY (role = 'MANAGER'), phone`)
@@ -103,23 +119,27 @@ type companies struct{ base }
 
 func (r *companies) ByID(ctx context.Context, id string) (domain.Company, error) {
 	var c domain.Company
-	var fin []byte
+	var fin, task []byte
 	err := r.q.QueryRow(ctx, `SELECT id, inn, name, legal_form, activity, region, registration_date,
-		business_active, current_overdue, financials FROM companies WHERE id = $1`, id).
-		Scan(&c.ID, &c.INN, &c.Name, &c.LegalForm, &c.Activity, &c.Region, &c.RegistrationDate, &c.BusinessActive, &c.CurrentOverdue, &fin)
+		business_active, current_overdue, financials, task FROM companies WHERE id = $1`, id).
+		Scan(&c.ID, &c.INN, &c.Name, &c.LegalForm, &c.Activity, &c.Region, &c.RegistrationDate, &c.BusinessActive, &c.CurrentOverdue, &fin, &task)
 	if err != nil {
 		return c, mapErr(err)
 	}
-	return c, unjs(fin, &c.Financials)
+	if err := unjs(fin, &c.Financials); err != nil {
+		return c, err
+	}
+	return c, unjs(task, &c.Task)
 }
 func (r *companies) Upsert(ctx context.Context, c domain.Company) error {
 	_, err := r.q.Exec(ctx, `
-		INSERT INTO companies (id, inn, name, legal_form, activity, region, registration_date, business_active, current_overdue, financials)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+		INSERT INTO companies (id, inn, name, legal_form, activity, region, registration_date, business_active, current_overdue, financials, task)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
 		ON CONFLICT (id) DO UPDATE SET inn = EXCLUDED.inn, name = EXCLUDED.name, legal_form = EXCLUDED.legal_form,
 			activity = EXCLUDED.activity, region = EXCLUDED.region, registration_date = EXCLUDED.registration_date,
-			business_active = EXCLUDED.business_active, current_overdue = EXCLUDED.current_overdue, financials = EXCLUDED.financials`,
-		c.ID, c.INN, c.Name, c.LegalForm, c.Activity, c.Region, c.RegistrationDate, c.BusinessActive, c.CurrentOverdue, js(c.Financials))
+			business_active = EXCLUDED.business_active, current_overdue = EXCLUDED.current_overdue, financials = EXCLUDED.financials,
+			task = EXCLUDED.task`,
+		c.ID, c.INN, c.Name, c.LegalForm, c.Activity, c.Region, c.RegistrationDate, c.BusinessActive, c.CurrentOverdue, js(c.Financials), js(c.Task))
 	return mapErr(err)
 }
 
@@ -318,8 +338,8 @@ func (r *applications) list(ctx context.Context, where string, args ...any) ([]d
 	return out, rows.Err()
 }
 
-func (r *applications) ListByClient(ctx context.Context, clientID string) ([]domain.Application, error) {
-	return r.list(ctx, `WHERE client_id = $1 ORDER BY created_at DESC, number DESC`, clientID)
+func (r *applications) ListByCompany(ctx context.Context, companyID string) ([]domain.Application, error) {
+	return r.list(ctx, `WHERE company_id = $1 ORDER BY created_at DESC, number DESC`, companyID)
 }
 
 func (r *applications) ListQueue(ctx context.Context, f port.QueueFilter) ([]domain.Application, error) {

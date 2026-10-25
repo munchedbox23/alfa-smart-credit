@@ -142,7 +142,7 @@ func (s *Service) Authenticate(ctx context.Context, token string) (Actor, error)
 	if err != nil {
 		return Actor{}, domain.Unauthorized()
 	}
-	return Actor{UserID: u.ID, Role: u.Role, CompanyID: u.CompanyID}, nil
+	return Actor{UserID: u.ID, Role: u.Role, CompanyID: u.CompanyID, CanSign: u.CanSign}, nil
 }
 
 func (s *Service) DemoProfiles(ctx context.Context) ([]DemoProfile, error) {
@@ -158,6 +158,10 @@ func (s *Service) DemoProfiles(ctx context.Context) ([]DemoProfile, error) {
 			if c, err := r.Companies.ByID(ctx, u.CompanyID); err == nil {
 				p.CompanyName = c.Name
 				p.Label = c.Name
+			}
+			p.Hint = u.FullName + " · подача заявок"
+			if u.CanSign {
+				p.Hint = u.FullName + " · право подписи"
 			}
 		}
 		out = append(out, p)
