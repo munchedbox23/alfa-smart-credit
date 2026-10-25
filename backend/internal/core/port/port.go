@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/munchedbox23/alfa-smart-credit/backend/internal/core/domain"
+	"github.com/munchedbox23/alfa-smart-credit/backend/internal/money"
 )
 
 type UserRepo interface {
@@ -205,4 +206,51 @@ type Scorer interface {
 
 type Assistant interface {
 	Reply(ctx context.Context, userID string, message string, appID string) (string, error)
+}
+
+// RecommendCandidate — продукт, доступный компании, с личным лимитом банка.
+type RecommendCandidate struct {
+	ProductID     string
+	Family        domain.ProductFamily
+	Name          string
+	Secured       bool
+	Revolving     *bool
+	MinAmount     money.Kopecks
+	MaxAmount     money.Kopecks
+	PersonalLimit *money.Kopecks
+	AllowedTerms  []int
+	AnnualRate    float64
+}
+
+type RecommendRequest struct {
+	CompanyID  string
+	Company    domain.Company
+	Purpose    string
+	Amount     *money.Kopecks
+	TermMonths *int
+	Candidates []RecommendCandidate
+}
+
+type RecommendedItem struct {
+	ProductID           string
+	Rank                int
+	ApprovalProbability float64
+	Eligible            bool
+	Badge               string
+	Hint                string
+	Reason              string
+	SuggestedAmount     money.Kopecks
+	SuggestedTermMonths int
+}
+
+type RecommendResponse struct {
+	ModelID           string
+	ModelVersion      string
+	ApprovalThreshold float64
+	Items             []RecommendedItem
+}
+
+// Recommender ранжирует витрину предложений (ML-сервис).
+type Recommender interface {
+	Recommend(ctx context.Context, req RecommendRequest) (RecommendResponse, error)
 }

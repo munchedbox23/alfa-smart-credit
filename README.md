@@ -7,10 +7,13 @@ AI-powered lending portal for small and micro businesses. Built for the Alfa Fut
 ```text
 frontend/    React + TypeScript
 backend/     Go
-ml/          Python
+ml/          Python: вероятность одобрения и витрина предложений
+assistance/  Python: локальный ассистент на llama.cpp и MCP
 docs/        договорённости команды
-.github/     заготовка GitHub Actions
+.github/     GitHub Actions
 ```
+
+Запуск всего стека: `docker compose up -d --build`, сайт на `http://localhost:8081`.
 
 ## GitHub Actions
 

@@ -59,6 +59,7 @@ type Company struct {
 }
 
 type FinancingTask struct {
+	Purpose         string           `json:"purpose,omitempty"`
 	Title           string           `json:"title"`
 	ShortTitle      string           `json:"short_title"`
 	Summary         string           `json:"summary"`

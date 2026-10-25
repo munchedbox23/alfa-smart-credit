@@ -16,5 +16,6 @@ export type {
   IRecommendation,
   ProductFamily,
   ProductRoute,
+  RecommendationSource,
 } from "./model";
 export { CreditProductCard } from "./ui/credit-product-card";

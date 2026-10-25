@@ -75,13 +75,19 @@ func run() error {
 	}
 
 	var scorer port.Scorer
-	if cfg.AssessmentMode == "MODEL" {
-		scorer = mlclient.New(cfg.MLBaseURL, cfg.MLTimeout)
+	var recommender port.Recommender
+	if cfg.MLBaseURL != "" {
+		ml := mlclient.New(cfg.MLBaseURL, cfg.MLTimeout)
+		recommender = ml
+		if cfg.AssessmentMode == "MODEL" {
+			scorer = ml
+		}
+		log.Info("ml service configured", "base_url", cfg.MLBaseURL, "scoring", scorer != nil)
 	}
 
 	svc := service.New(service.Deps{
 		Store: store, Clock: system.Clock{}, IDs: system.UUID{}, Hasher: hasher, Tokens: system.Tokens{},
-		Scorer: scorer, Assistant: assistant.Stub{},
+		Scorer: scorer, Assistant: assistant.Stub{}, Recommender: recommender,
 	}, service.Config{AssessmentMode: cfg.AssessmentMode, MaxAttempts: cfg.MaxAttempts, SessionTTL: cfg.SessionTTL, RememberTTL: cfg.RememberTTL})
 
 	if cfg.RunWorker {

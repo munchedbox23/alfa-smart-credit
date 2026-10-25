@@ -4,7 +4,7 @@
 
 ```text
 React → Go API → PostgreSQL
-           ├→ Python ML
+           ├→ Python ML (ml/): POST /v1/assessments, POST /v1/recommendations
            └→ [будущий HTTP-адаптер]
                         ↓
               assistance API → llm: llama.cpp (Qwen3-4B)
@@ -14,7 +14,18 @@ React → Go API → PostgreSQL
                  заглушки банка и ML
 ```
 
-Интерфейс сайта и авторизация остаются у Go. Go-адаптер к ассистенту пока не подключён. `ml/` позже заменит заглушку подбора, формат результата инструментов тот же. Основной `docker-compose.yml` эта часть не меняет.
+Интерфейс сайта и авторизация остаются у Go. Go-адаптер к ассистенту пока не подключён. Основной `docker-compose.yml` поднимает `db`, `ml`, `backend`, `frontend`; ассистент живёт отдельно.
+
+## ML
+
+`ml/` — сервис из двух демонстрационных моделей, подробности в `ml/README.md`.
+
+```text
+заявка → worker (этап ML) → POST /v1/assessments → вероятность одобрения в assessments
+витрина → GET /offers → POST /v1/recommendations → 4–6 карточек с вероятностью и бейджем
+```
+
+Go вызывает ML через `ML_BASE_URL`. При `ASSESSMENT_MODE=MODEL` оценка обязательна для каждой заявки: если ML не ответил, заявка уходит менеджеру с кодом `ML_UNAVAILABLE`. Витрина мягче: при ошибке или пустом ответе Go возвращает подбор из задачи компании и помечает его `source: RULES`. Кредитное решение по-прежнему принимает decision engine по правилам; ML его не подменяет.
 
 ## Ассистент
 

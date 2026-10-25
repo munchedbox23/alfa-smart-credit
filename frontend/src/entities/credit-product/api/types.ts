@@ -42,10 +42,17 @@ export interface IRecommendationDto {
   reason: string;
   suggested_amount: string;
   suggested_term_months: number;
+  approval_probability?: number;
+  eligible?: boolean;
 }
+
+export type ApiRecommendationSource = "ML" | "RULES";
 
 export interface IPersonalOffersResponseDto {
   items: ICreditProductDto[];
   task?: IFinancingTaskDto;
   recommendations: IRecommendationDto[];
+  source?: ApiRecommendationSource;
+  model_id?: string;
+  approval_threshold?: number;
 }

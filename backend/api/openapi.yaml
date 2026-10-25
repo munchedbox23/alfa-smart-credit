@@ -127,8 +127,10 @@ paths:
       description: |
         `items` — все активные продукты (личный лимит задан, если банк его определил). `task` — задача компании,
         `recommendations` — подбор: сервер оставляет только доступные продукты, режет сумму до личного лимита и
-        проверяет срок. Сейчас подбор синтетический; ML-сервис заменит только ранжирование и объяснение.
-      responses: { '200': { description: "{items:[Offer], task:{title,short_title,summary}, recommendations:[{product_id,rank,badge,purpose,hint,reason,suggested_amount,suggested_term_months}]}" } }
+        проверяет срок. При настроенном `ML_BASE_URL` витрину ранжирует ML-сервис (`source: ML`): у каждой карточки есть
+        `approval_probability` и `eligible` (вероятность не ниже `approval_threshold`). Если ML недоступен, подбор
+        строится из задачи компании (`source: RULES`), поля вероятности отсутствуют.
+      responses: { '200': { description: "{items:[Offer], task:{title,short_title,summary}, source:ML|RULES, model_id?, approval_threshold?, recommendations:[{product_id,rank,badge,purpose,hint,reason,suggested_amount,suggested_term_months,approval_probability?,eligible?}]}" } }
   /applications:
     get: { summary: Заявки компании (видны всем представителям), responses: { '200': { description: "{items:[ApplicationListItem]}" } } }
     post:

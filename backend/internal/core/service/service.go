@@ -56,6 +56,9 @@ type Deps struct {
 	Tokens    port.TokenIssuer
 	Scorer    port.Scorer
 	Assistant port.Assistant
+
+	// Recommender необязателен: без него витрина собирается по правилам из задачи компании.
+	Recommender port.Recommender
 }
 
 type Service struct {

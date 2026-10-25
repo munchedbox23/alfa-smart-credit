@@ -15,6 +15,10 @@ export const OFFERS_COPY = {
   error: "Не удалось загрузить подбор",
   retry: "Повторить",
   fallbackBadge: "Доступно вам",
+  mlFootnote:
+    "Вероятность одобрения рассчитана демонстрационной ML-моделью по данным компании. Это не решение банка.",
+  approvalLabel: "Одобрение",
+  manualReview: "Нужна проверка менеджера",
 } as const;
 
 export const FAMILY_BACKGROUNDS: Record<ProductFamily, string> = {

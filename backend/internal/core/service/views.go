@@ -168,20 +168,36 @@ type RecommendationView struct {
 	Reason             string        `json:"reason"`
 	SuggestedAmount    money.Kopecks `json:"suggested_amount"`
 	SuggestedTermMonth int           `json:"suggested_term_months"`
+
+	// Заполняются, когда подбор сделал ML-сервис.
+	ApprovalProbability *float64 `json:"approval_probability,omitempty"`
+	Eligible            *bool    `json:"eligible,omitempty"`
 }
+
+const (
+	RecommendationSourceRules = "RULES"
+	RecommendationSourceML    = "ML"
+)
 
 type PersonalOffersView struct {
 	Items           []OfferView          `json:"items"`
 	Task            *TaskView            `json:"task,omitempty"`
 	Recommendations []RecommendationView `json:"recommendations"`
+
+	// Source: ML — витрину ранжировал ML-сервис; RULES — подбор из задачи компании.
+	Source            string   `json:"source"`
+	ModelID           string   `json:"model_id,omitempty"`
+	ApprovalThreshold *float64 `json:"approval_threshold,omitempty"`
 }
+
+const recommendTimeout = 3 * time.Second
 
 func (s *Service) PersonalOffers(ctx context.Context, a Actor) (PersonalOffersView, error) {
 	items, err := s.Offers(ctx, a)
 	if err != nil {
 		return PersonalOffersView{}, err
 	}
-	out := PersonalOffersView{Items: items, Recommendations: []RecommendationView{}}
+	out := PersonalOffersView{Items: items, Recommendations: []RecommendationView{}, Source: RecommendationSourceRules}
 	if a.CompanyID == "" {
 		return out, nil
 	}
@@ -197,6 +213,13 @@ func (s *Service) PersonalOffers(ctx context.Context, a Actor) (PersonalOffersVi
 	for _, o := range items {
 		byID[o.ProductID] = o
 	}
+	if s.Recommender != nil {
+		if resp, recs, ok := s.mlRecommendations(ctx, company, items, byID); ok {
+			threshold := resp.ApprovalThreshold
+			out.Recommendations, out.Source, out.ModelID, out.ApprovalThreshold = recs, RecommendationSourceML, resp.ModelID, &threshold
+			return out, nil
+		}
+	}
 	for _, rec := range task.Recommendations {
 		o, ok := byID[rec.ProductID]
 		if !ok || o.PersonalLimit == nil || !slices.Contains(o.AllowedTerms, rec.TermMonths) {
@@ -208,6 +231,56 @@ func (s *Service) PersonalOffers(ctx context.Context, a Actor) (PersonalOffersVi
 		})
 	}
 	return out, nil
+}
+
+// mlRecommendations спрашивает ML-сервис и переводит ответ в витрину. Любая ошибка
+// или пустой ответ означают откат к подбору по правилам, клиент этого не замечает.
+func (s *Service) mlRecommendations(ctx context.Context, company domain.Company, items []OfferView,
+	byID map[string]OfferView) (port.RecommendResponse, []RecommendationView, bool) {
+	req := port.RecommendRequest{CompanyID: company.ID, Company: company, Purpose: company.Task.Purpose}
+	if req.Purpose == "" {
+		req.Purpose = domain.PurposeOther
+	}
+	if recs := company.Task.Recommendations; len(recs) > 0 {
+		amount, term := recs[0].Amount, recs[0].TermMonths
+		req.Amount, req.TermMonths = &amount, &term
+	}
+	for _, o := range items {
+		if o.PersonalLimit == nil {
+			continue
+		}
+		req.Candidates = append(req.Candidates, port.RecommendCandidate{ProductID: o.ProductID, Family: o.Family, Name: o.Name,
+			Secured: o.Secured, Revolving: o.Revolving, MinAmount: o.MinAmount, MaxAmount: o.MaxAmount, PersonalLimit: o.PersonalLimit,
+			AllowedTerms: o.AllowedTerms, AnnualRate: o.AnnualRate})
+	}
+	if len(req.Candidates) == 0 {
+		return port.RecommendResponse{}, nil, false
+	}
+	ctx, cancel := context.WithTimeout(ctx, recommendTimeout)
+	defer cancel()
+	resp, err := s.Recommender.Recommend(ctx, req)
+	if err != nil {
+		return port.RecommendResponse{}, nil, false
+	}
+	out := make([]RecommendationView, 0, len(resp.Items))
+	for _, it := range resp.Items {
+		o, ok := byID[it.ProductID]
+		if !ok || o.PersonalLimit == nil || !slices.Contains(o.AllowedTerms, it.SuggestedTermMonths) {
+			continue
+		}
+		amount := min(it.SuggestedAmount, *o.PersonalLimit, o.MaxAmount)
+		if amount < o.MinAmount {
+			continue
+		}
+		p, e := it.ApprovalProbability, it.Eligible
+		out = append(out, RecommendationView{ProductID: it.ProductID, Rank: len(out) + 1, Badge: it.Badge, Hint: it.Hint,
+			Reason: it.Reason, SuggestedAmount: amount, SuggestedTermMonth: it.SuggestedTermMonths,
+			ApprovalProbability: &p, Eligible: &e})
+	}
+	if len(out) == 0 {
+		return port.RecommendResponse{}, nil, false
+	}
+	return resp, out, true
 }
 
 func effectiveLimit(p domain.Product, offers []domain.Offer) money.Kopecks {

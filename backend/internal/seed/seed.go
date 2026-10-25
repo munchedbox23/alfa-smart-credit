@@ -102,7 +102,8 @@ func scenarios() []scenario {
 			domain.Company{INN: "7701000001", Name: "ООО «Пекарня Маяк»", LegalForm: "ООО", Activity: "Производство хлеба и розничная торговля", Region: "Москва", RegistrationDate: "2019-03-12", BusinessActive: true,
 				Financials: fin(ptr(rub(3_000_000)), ptr(rub(2_000_000)), ptr(rub(200_000))),
 				Task: domain.FinancingTask{
-					Title: "Оборотный запас для новой точки", ShortTitle: "Запас для новой точки",
+					Purpose: domain.PurposeWorkingCapital,
+					Title:   "Оборотный запас для новой точки", ShortTitle: "Запас для новой точки",
 					Summary: "Сравнили разовую закупку, кассовый разрыв и повторяющиеся закупки.",
 					Recommendations: []domain.Recommendation{
 						{ProductID: ProdCreditUnsecured, Badge: "Под задачу", Purpose: "Для разовой закупки", Hint: "Для разовой закупки",
@@ -118,7 +119,8 @@ func scenarios() []scenario {
 			domain.Company{INN: "7701000002", Name: "ООО «Вектор»", LegalForm: "ООО", Activity: "Оптовая торговля", Region: "Санкт-Петербург", RegistrationDate: "2016-09-01", BusinessActive: false,
 				Financials: fin(ptr(rub(1_800_000)), ptr(rub(1_200_000)), ptr(rub(100_000))),
 				Task: domain.FinancingTask{
-					Title: "Пополнение оборотных средств", ShortTitle: "Оборотные средства",
+					Purpose: domain.PurposeWorkingCapital,
+					Title:   "Пополнение оборотных средств", ShortTitle: "Оборотные средства",
 					Summary: "Сравнили кредит на оборотные средства и овердрафт.",
 					Recommendations: []domain.Recommendation{
 						{ProductID: ProdCreditUnsecured, Badge: "Под задачу", Purpose: "Для разовой закупки", Hint: "Для разовой закупки",
@@ -132,7 +134,8 @@ func scenarios() []scenario {
 			domain.Company{INN: "770100000003", Name: "ИП Анна Смирнова", LegalForm: "ИП", Activity: "Услуги общественного питания", Region: "Казань", RegistrationDate: "2021-05-20", BusinessActive: true,
 				Financials: fin(ptr(rub(2_300_000)), nil, ptr(rub(100_000))),
 				Task: domain.FinancingTask{
-					Title: "Расширение зала", ShortTitle: "Расширение зала",
+					Purpose: domain.PurposeEquipment,
+					Title:   "Расширение зала", ShortTitle: "Расширение зала",
 					Summary: "Сравнили кредит на расширение и бизнес-карту для текущих расходов.",
 					Recommendations: []domain.Recommendation{
 						{ProductID: ProdCreditUnsecured, Badge: "Под задачу", Purpose: "Для разовой закупки", Hint: "Для разовой закупки",
@@ -149,7 +152,8 @@ func scenarios() []scenario {
 			domain.Company{INN: "7701000004", Name: "ООО «Вертикаль»", LegalForm: "ООО", Activity: "Строительство", Region: "Екатеринбург", RegistrationDate: "2014-11-03", BusinessActive: true,
 				Financials: fin(ptr(rub(5_000_000)), ptr(rub(3_400_000)), ptr(rub(300_000))),
 				Task: domain.FinancingTask{
-					Title: "Финансирование проекта частями", ShortTitle: "Проект частями",
+					Purpose: domain.PurposeOther,
+					Title:   "Финансирование проекта частями", ShortTitle: "Проект частями",
 					Summary: "Сравнили поэтапное финансирование с получением всей суммы сразу.",
 					Recommendations: []domain.Recommendation{
 						{ProductID: ProdLineRevSecured, Badge: "Под задачу", Hint: "Для поэтапного финансирования",
@@ -163,7 +167,8 @@ func scenarios() []scenario {
 			domain.Company{INN: "7701000005", Name: "ООО «Сезон»", LegalForm: "ООО", Activity: "Сезонная торговля", Region: "Сочи", RegistrationDate: "2018-02-14", BusinessActive: true,
 				Financials: fin(ptr(rub(1_100_000)), ptr(rub(1_000_000)), ptr(rub(0))),
 				Task: domain.FinancingTask{
-					Title: "Сезонная закупка товара", ShortTitle: "Сезонная закупка",
+					Purpose: domain.PurposeSeasonal,
+					Title:   "Сезонная закупка товара", ShortTitle: "Сезонная закупка",
 					Summary: "Сравнили кредит на закупку перед сезоном с другими вариантами.",
 					Recommendations: []domain.Recommendation{
 						{ProductID: ProdCreditUnsecured, Badge: "Под задачу", Purpose: "Для разовой закупки", Hint: "Для разовой закупки",

@@ -72,6 +72,8 @@ export function mapPersonalOffers(dto: IPersonalOffersResponseDto): IPersonalOff
         monthlyPayment: product.hasAnnuity
           ? calculateCredit(amount, termMonths, product.rate).payment
           : undefined,
+        approvalProbability: recommendation.approval_probability,
+        eligible: recommendation.eligible,
       },
     ];
   });
@@ -84,5 +86,7 @@ export function mapPersonalOffers(dto: IPersonalOffersResponseDto): IPersonalOff
       summary: dto.task.summary,
     },
     recommendations,
+    source: dto.source === "ML" ? "ml" : "rules",
+    approvalThreshold: dto.approval_threshold,
   };
 }
