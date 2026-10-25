@@ -84,10 +84,20 @@ func run() error {
 		}
 		log.Info("ml service configured", "base_url", cfg.MLBaseURL, "scoring", scorer != nil)
 	}
+	var assistantClient port.Assistant = assistant.Stub{}
+	if cfg.AssistantBaseURL != "" {
+		assistantClient, err = assistant.NewHTTP(cfg.AssistantBaseURL, cfg.AssistantTimeout)
+		if err != nil {
+			return err
+		}
+		log.Info("assistant: connected to configured HTTP service")
+	} else {
+		log.Info("assistant: local demo fallback")
+	}
 
 	svc := service.New(service.Deps{
 		Store: store, Clock: system.Clock{}, IDs: system.UUID{}, Hasher: hasher, Tokens: system.Tokens{},
-		Scorer: scorer, Assistant: assistant.Stub{}, Recommender: recommender,
+		Scorer: scorer, Assistant: assistantClient, Recommender: recommender,
 	}, service.Config{AssessmentMode: cfg.AssessmentMode, MaxAttempts: cfg.MaxAttempts, SessionTTL: cfg.SessionTTL, RememberTTL: cfg.RememberTTL})
 
 	if cfg.RunWorker {

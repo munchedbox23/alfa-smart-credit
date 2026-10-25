@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { SESSION_MS, STORAGE_PREFIX } from "../constants";
+import { type IStoredGameSession, restoreGameSession } from "./game-session";
 import { type IEntity, RunnerWorld } from "./runner-world";
 
 export type GameStatus = "running" | "paused" | "finished";
@@ -10,26 +11,19 @@ interface IParams {
   onFrame: (world: RunnerWorld) => void;
 }
 
-interface IStoredSession {
-  remainingMs: number;
-  paused: boolean;
-}
-
 const MS_IN_SECOND = 1000;
 
-function readSession(key: string): IStoredSession | undefined {
+function readSession(key: string): IStoredGameSession | undefined {
   try {
-    const raw = window.localStorage.getItem(key);
-
-    return raw ? (JSON.parse(raw) as IStoredSession) : undefined;
+    return restoreGameSession(window.localStorage.getItem(key), Date.now(), SESSION_MS);
   } catch {
     return undefined;
   }
 }
 
-function writeSession(key: string, session: IStoredSession) {
+function writeSession(key: string, session: IStoredGameSession) {
   try {
-    window.localStorage.setItem(key, JSON.stringify(session));
+    window.localStorage.setItem(key, JSON.stringify({ ...session, updatedAt: Date.now() }));
   } catch {
     return;
   }
@@ -73,6 +67,12 @@ export function useRunnerGame(params: IParams) {
     (paused: boolean) => writeSession(storageKey, { remainingMs: remainingRef.current, paused }),
     [storageKey],
   );
+
+  useEffect(() => {
+    if (status === "running") {
+      persist(false);
+    }
+  }, [persist, status]);
 
   const pause = useCallback(() => {
     setStatus((current) => (current === "running" ? "paused" : current));
@@ -121,11 +121,13 @@ export function useRunnerGame(params: IParams) {
     };
 
     window.addEventListener("blur", interrupt);
+    window.addEventListener("pagehide", interrupt);
     document.addEventListener("visibilitychange", handleVisibility);
     window.addEventListener("keydown", handleKeyDown);
 
     return () => {
       window.removeEventListener("blur", interrupt);
+      window.removeEventListener("pagehide", interrupt);
       document.removeEventListener("visibilitychange", handleVisibility);
       window.removeEventListener("keydown", handleKeyDown);
     };
@@ -167,6 +169,7 @@ export function useRunnerGame(params: IParams) {
       if (seconds !== shownSeconds) {
         shownSeconds = seconds;
         setSecondsLeft(seconds);
+        persist(false);
       }
       if (remainingRef.current <= 0) {
         setStatus("finished");

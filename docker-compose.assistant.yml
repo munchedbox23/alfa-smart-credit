@@ -1,0 +1,4 @@
+# Optional local ML assistant stack. Keep the default one-command cabinet runnable without model weights.
+include:
+  - path: assistance/compose.yaml
+    project_directory: assistance

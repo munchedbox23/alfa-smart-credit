@@ -45,6 +45,8 @@ services:
       # MODEL: ML оценивает каждую заявку, витрина ранжируется ML. RULES_ONLY: ML только для витрины.
       ASSESSMENT_MODE: ${ASSESSMENT_MODE:-MODEL}
       ML_BASE_URL: ${ML_BASE_URL:-http://ml:8000}
+      ASSISTANT_BASE_URL: ${ASSISTANT_BASE_URL:-}
+      ASSISTANT_TIMEOUT_SECONDS: ${ASSISTANT_TIMEOUT_SECONDS:-30}
       AUTO_MIGRATE: "true"
       SEED_DEMO: "true"
     mem_limit: 512m

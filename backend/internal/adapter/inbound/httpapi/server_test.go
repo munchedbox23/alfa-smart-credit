@@ -14,6 +14,7 @@ import (
 
 	"github.com/munchedbox23/alfa-smart-credit/backend/api"
 	"github.com/munchedbox23/alfa-smart-credit/backend/internal/adapter/inbound/httpapi"
+	"github.com/munchedbox23/alfa-smart-credit/backend/internal/adapter/outbound/assistant"
 	"github.com/munchedbox23/alfa-smart-credit/backend/internal/adapter/outbound/memory"
 	"github.com/munchedbox23/alfa-smart-credit/backend/internal/adapter/outbound/system"
 	"github.com/munchedbox23/alfa-smart-credit/backend/internal/core/service"
@@ -358,9 +359,46 @@ func TestClientJourneyOverHTTP(t *testing.T) {
 
 func TestAssistantStub(t *testing.T) {
 	c := newClient(t)
+	c.svc.Assistant = assistant.Stub{}
 	tok := c.login("+79990000001")
 	code, out := c.do("POST", "/assistant/messages", tok, map[string]any{"message": "Объясни условия"})
-	if code != 409 && code != 200 {
+	if code != http.StatusOK || out["source"] != "demo_stub" || out["fallback"] != true {
 		t.Fatalf("assistant %d %v", code, out)
+	}
+}
+
+func TestAssistantProxyKeepsAuthenticatedIdentityAndSession(t *testing.T) {
+	c := newClient(t)
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var in map[string]string
+		if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+			t.Error(err)
+		}
+		if in["user_id"] != seed.UserMayak || in["session_id"] != "dialog-1" || in["message"] != "Вопрос" {
+			t.Errorf("assistant input = %v", in)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"reply":"Уточните сумму","session_id":"dialog-1","source":"mock"}`))
+	}))
+	defer upstream.Close()
+	adapter, err := assistant.NewHTTP(upstream.URL, time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.svc.Assistant = adapter
+	tok := c.login("+79990000001")
+	code, out := c.do("POST", "/assistant/messages", tok, map[string]any{"message": "Вопрос", "session_id": "dialog-1"})
+	if code != http.StatusOK || out["reply"] != "Уточните сумму" || out["source"] != "mock" || out["session_id"] != "dialog-1" || out["fallback"] != false {
+		t.Fatalf("assistant response = %d %v", code, out)
+	}
+}
+
+func TestAssistantRejectsManagerRole(t *testing.T) {
+	c := newClient(t)
+	c.svc.Assistant = assistant.Stub{}
+	tok := c.login("+79990000101")
+	code, _ := c.do("POST", "/assistant/messages", tok, map[string]any{"message": "Вопрос"})
+	if code != http.StatusForbidden {
+		t.Fatalf("manager assistant = %d, want 403", code)
 	}
 }

@@ -129,7 +129,18 @@ export function AssistantChat(props: IProps) {
             item.author === "user" ? (
               <UserBubble key={item.id}>{item.text}</UserBubble>
             ) : (
-              <AssistantBubble key={item.id}>{item.text}</AssistantBubble>
+              <AssistantBubble key={item.id}>
+                <p>{item.text}</p>
+                {item.source && (
+                  <Note>
+                    {item.source === "mock"
+                      ? ASSISTANT_COPY.mockSource
+                      : item.source === "demo_stub"
+                        ? ASSISTANT_COPY.stubSource
+                        : ASSISTANT_COPY.fallbackSource}
+                  </Note>
+                )}
+              </AssistantBubble>
             ),
           )}
           {chat.isSending && <Typing>{ASSISTANT_COPY.thinking}</Typing>}

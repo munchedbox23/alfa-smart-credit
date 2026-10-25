@@ -205,7 +205,14 @@ type Scorer interface {
 }
 
 type Assistant interface {
-	Reply(ctx context.Context, userID string, message string, appID string) (string, error)
+	Reply(ctx context.Context, userID string, message string, sessionID string) (AssistantReply, error)
+}
+
+type AssistantReply struct {
+	Reply     string `json:"reply"`
+	SessionID string `json:"session_id,omitempty"`
+	Source    string `json:"source"`
+	Fallback  bool   `json:"fallback"`
 }
 
 // RecommendCandidate — продукт, доступный компании, с личным лимитом банка.

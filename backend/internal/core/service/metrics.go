@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/munchedbox23/alfa-smart-credit/backend/internal/core/domain"
+	"github.com/munchedbox23/alfa-smart-credit/backend/internal/core/port"
 )
 
 type DurationStat struct {
@@ -115,17 +116,23 @@ func (s *Service) clientWait(ctx context.Context, appID string, until time.Time)
 	return total
 }
 
-func (s *Service) AssistantReply(ctx context.Context, a Actor, message, appID string) (string, error) {
+func (s *Service) AssistantReply(ctx context.Context, a Actor, message, appID, sessionID string) (port.AssistantReply, error) {
+	if !a.isClient() {
+		return port.AssistantReply{}, domain.Forbidden()
+	}
 	if message == "" {
-		return "", domain.Validation(domain.FieldError{Field: "message", Code: "required", Message: "Введите сообщение"})
+		return port.AssistantReply{}, domain.Validation(domain.FieldError{Field: "message", Code: "required", Message: "Введите сообщение"})
+	}
+	if len([]rune(message)) > 2000 {
+		return port.AssistantReply{}, domain.Validation(domain.FieldError{Field: "message", Code: "too_long", Message: "Сообщение слишком длинное"})
 	}
 	if appID != "" {
 		if _, err := s.GetApplication(ctx, a, appID); err != nil {
-			return "", err
+			return port.AssistantReply{}, err
 		}
 	}
 	if s.Assistant == nil {
-		return "", domain.Conflict("assistant_unavailable", "Ассистент пока не подключён")
+		return port.AssistantReply{}, domain.Conflict("assistant_unavailable", "Ассистент пока не подключён")
 	}
-	return s.Assistant.Reply(ctx, a.UserID, message, appID)
+	return s.Assistant.Reply(ctx, a.UserID, message, sessionID)
 }

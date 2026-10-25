@@ -5,7 +5,7 @@
 ```text
 React → Go API → PostgreSQL
            ├→ Python ML (ml/): POST /v1/assessments, POST /v1/recommendations
-           └→ [будущий HTTP-адаптер]
+           └→ HTTP-адаптер ассистента (опционально)
                         ↓
               assistance API → llm: llama.cpp (Qwen3-4B)
                         ↓ Streamable HTTP
@@ -14,7 +14,7 @@ React → Go API → PostgreSQL
                  заглушки банка и ML
 ```
 
-Интерфейс сайта и авторизация остаются у Go. Go-адаптер к ассистенту пока не подключён. Основной `docker-compose.yml` поднимает `db`, `ml`, `backend`, `frontend`; ассистент живёт отдельно.
+Интерфейс сайта и авторизация остаются у Go. При `ASSISTANT_BASE_URL` Go отправляет сообщения в `assistance /chat`, передаёт проверенный `user_id` и `session_id`, принимает только ответ с `source=mock`. При ошибке или превышении `ASSISTANT_TIMEOUT_SECONDS` возвращается безопасный резервный ответ. Без URL кабинет использует локальную демонстрационную заглушку, поэтому основной Docker-запуск не требует весов модели. Основной `docker-compose.yml` поднимает `db`, `ml`, `backend`, `frontend`; ассистент живёт отдельно.
 
 ## ML
 
@@ -43,7 +43,7 @@ CLI или POST /chat
    llama.cpp           только текст и вызовы инструментов
 ```
 
-Три контейнера поднимает `assistance/compose.yaml`: `llm`, `mcp-tools`, `assistance`. Образ Python один. API стартует как `credit-assistant-api`, MCP как `credit-assistant-mcp`. Веса Qwen лежат в `src/models` и в образ не входят. `compose.override.yaml` отдаёт GPU только контейнеру `llm`. Без NVIDIA тот же стек запускается через `docker compose -f compose.yaml`.
+Три контейнера поднимает `assistance/compose.yaml`: `llm`, `mcp-tools`, `assistance`. Образ Python один. API стартует как `credit-assistant-api`, MCP как `credit-assistant-mcp`. Веса Qwen лежат в `src/models` и в образ не входят. Для запуска с сайтом используйте корневой `docker-compose.assistant.yml`: он подключает эти сервисы в общий Compose-проект и сохраняет правильные пути сборки и весов. `compose.override.yaml` для GPU применяется отдельно в каталоге `assistance`.
 
 Модель доступна как `llm:8080`. MCP для ассистента — `http://mcp-tools:8002/mcp`. На хост выведены только `127.0.0.1:8080`, `127.0.0.1:8001` и `127.0.0.1:8002`.
 

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { useMutation } from "@tanstack/react-query";
 
@@ -9,24 +9,36 @@ export interface IChatMessage {
   id: string;
   author: "user" | "assistant";
   text: string;
+  source?: "mock" | "demo_stub" | "fallback";
 }
 
 let nextId = 0;
 
-function message(author: IChatMessage["author"], text: string): IChatMessage {
+function message(
+  author: IChatMessage["author"],
+  text: string,
+  source?: IChatMessage["source"],
+): IChatMessage {
   nextId += 1;
 
-  return { id: `message-${nextId}`, author, text };
+  return { id: `message-${nextId}`, author, text, source };
 }
 
 export function useAssistantChat(applicationId?: string) {
   const [messages, setMessages] = useState<IChatMessage[]>([]);
+  const sessionId = useRef<string | undefined>(undefined);
 
   const send = useMutation({
-    mutationFn: (text: string) => sendAssistantMessage(text, applicationId),
-    onSuccess: (reply) => setMessages((current) => [...current, message("assistant", reply)]),
+    mutationFn: (text: string) => sendAssistantMessage(text, applicationId, sessionId.current),
+    onSuccess: (result) => {
+      sessionId.current = result.fallback ? undefined : result.session_id;
+      setMessages((current) => [...current, message("assistant", result.reply, result.source)]);
+    },
     onError: () =>
-      setMessages((current) => [...current, message("assistant", ASSISTANT_COPY.failure)]),
+      setMessages((current) => [
+        ...current,
+        message("assistant", ASSISTANT_COPY.failure, "fallback"),
+      ]),
   });
 
   const ask = (text: string) => {

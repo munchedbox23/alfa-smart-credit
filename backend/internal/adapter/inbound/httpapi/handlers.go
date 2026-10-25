@@ -245,13 +245,14 @@ func (s *server) assistant(w http.ResponseWriter, r *http.Request, a service.Act
 	var in struct {
 		Message       string `json:"message"`
 		ApplicationID string `json:"application_id"`
+		SessionID     string `json:"session_id"`
 	}
 	if err := decode(r, &in); err != nil {
 		s.writeErr(w, r, err)
 		return
 	}
-	reply, err := s.Svc.AssistantReply(r.Context(), a, in.Message, in.ApplicationID)
-	s.result(w, r, http.StatusOK, map[string]string{"reply": reply}, err)
+	reply, err := s.Svc.AssistantReply(r.Context(), a, in.Message, in.ApplicationID, in.SessionID)
+	s.result(w, r, http.StatusOK, reply, err)
 }
 
 func (s *server) queue(w http.ResponseWriter, r *http.Request, a service.Actor) {

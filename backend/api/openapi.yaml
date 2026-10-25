@@ -56,6 +56,14 @@ components:
         token: { type: string }
         expires_at: { type: string, format: date-time }
         user: { type: object }
+    AssistantReply:
+      type: object
+      required: [reply, source, fallback]
+      properties:
+        reply: { type: string, description: "Проверенный демо-ответ либо безопасное сообщение о недоступности" }
+        session_id: { type: string, description: "Идентификатор диалога; отсутствует при резервном ответе" }
+        source: { type: string, enum: [mock, demo_stub, fallback] }
+        fallback: { type: boolean }
     Application: { type: object, description: "Карточка заявки; для менеджера содержит блок internal (проверки, этапы, ML/режим правил)" }
   responses:
     Err:
@@ -178,11 +186,15 @@ paths:
     post: { summary: "Моделируемая выдача: подтвердить условия и подписать (из OFFER_PENDING включает принятие); деньги «зачисляет» worker", responses: { '202': { description: Application }, '403': { $ref: '#/components/responses/Err' }, '409': { $ref: '#/components/responses/Err' } } }
   /assistant/messages:
     post:
-      summary: Сообщение ИИ-ассистенту (пока заглушка за портом)
+      summary: Сообщение демонстрационному ассистенту (HTTP ML-сервис при ASSISTANT_BASE_URL, иначе резервный ответ)
       requestBody:
         required: true
-        content: { application/json: { schema: { type: object, required: [message], properties: { message: { type: string }, application_id: { type: string } } } } }
-      responses: { '200': { description: "{reply}" } }
+        content: { application/json: { schema: { type: object, required: [message], properties: { message: { type: string, maxLength: 2000 }, application_id: { type: string }, session_id: { type: string, description: "Идентификатор диалога из предыдущего ответа" } } } } }
+      responses:
+        '200':
+          description: При ошибке ML заявка не меняется, возвращается безопасный резервный ответ.
+          content: { application/json: { schema: { $ref: '#/components/schemas/AssistantReply' } } }
+        '403': { $ref: '#/components/responses/Err' }
   /manager/applications:
     get:
       summary: Очередь менеджера
