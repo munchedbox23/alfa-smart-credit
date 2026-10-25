@@ -1,1 +1,1 @@
-export type { IApiErrorBody } from "./types";
+export type { IApiErrorBody, IApiFieldError } from "./types";

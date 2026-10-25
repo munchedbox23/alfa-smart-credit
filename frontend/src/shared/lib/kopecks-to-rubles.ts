@@ -1,3 +1,5 @@
+const KOPECKS_IN_RUBLE = 100;
+
 export function kopecksToRubles(value: string) {
   const kopecks = Number(value);
 
@@ -5,5 +7,9 @@ export function kopecksToRubles(value: string) {
     throw new Error("Backend вернул некорректную денежную сумму");
   }
 
-  return kopecks / 100;
+  return kopecks / KOPECKS_IN_RUBLE;
+}
+
+export function rublesToKopecks(value: number) {
+  return String(Math.round(value * KOPECKS_IN_RUBLE));
 }

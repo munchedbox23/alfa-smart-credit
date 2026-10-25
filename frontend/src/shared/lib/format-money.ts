@@ -5,12 +5,20 @@ export function formatMoney(value: number, fractionDigits = 2) {
   }).format(value)} ₽`;
 }
 
-export function formatCompactMoney(value: number) {
-  const divisor = value >= 1_000_000 ? 1_000_000 : 1_000;
-  const suffix = value >= 1_000_000 ? "млн" : "тыс.";
-  const formatted = new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 0 }).format(
-    value / divisor,
-  );
+export function formatRubles(value: number) {
+  return formatMoney(value, 0);
+}
+
+const MILLION = 1_000_000;
+const THOUSAND = 1_000;
+
+export function formatCompactMoney(value: number, maxFractionDigits = 0) {
+  const isMillions = value >= MILLION;
+  const divisor = isMillions ? MILLION : THOUSAND;
+  const suffix = isMillions ? "млн" : "тыс.";
+  const formatted = new Intl.NumberFormat("ru-RU", {
+    maximumFractionDigits: maxFractionDigits,
+  }).format(value / divisor);
 
   return `${formatted} ${suffix} ₽`;
 }

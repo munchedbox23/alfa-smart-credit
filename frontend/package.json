@@ -35,6 +35,7 @@
     "@alfalab/core-components-spinner": "6.0.9",
     "@alfalab/core-components-typography": "6.0.13",
     "@alfalab/core-components-vars": "11.4.1",
+    "@fontsource/inter": "5.3.0",
     "@tanstack/react-query": "5.104.5",
     "axios": "1.20.0",
     "react": "19.3.1",

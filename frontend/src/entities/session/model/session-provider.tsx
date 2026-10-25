@@ -1,5 +1,7 @@
 import { type PropsWithChildren, useCallback, useEffect, useMemo, useState } from "react";
 
+import { useQueryClient } from "@tanstack/react-query";
+
 import { setUnauthorizedHandler } from "@shared/api";
 
 import { getCurrentUser, logout } from "../api";
@@ -8,6 +10,7 @@ import { type ISessionContext, SessionContext } from "./session-context";
 import type { ISessionUser, SessionStatus } from "./types";
 
 export function SessionProvider({ children }: PropsWithChildren) {
+  const queryClient = useQueryClient();
   const [user, setUser] = useState<ISessionUser | null>(null);
   const [status, setStatus] = useState<SessionStatus>("loading");
 
@@ -29,14 +32,19 @@ export function SessionProvider({ children }: PropsWithChildren) {
   }, []);
 
   const clearLocalSession = useCallback(() => {
+    queryClient.clear();
     setUser(null);
     setStatus("anonymous");
-  }, []);
+  }, [queryClient]);
 
-  const signIn = useCallback((nextUser: ISessionUser) => {
-    setUser(nextUser);
-    setStatus("authenticated");
-  }, []);
+  const signIn = useCallback(
+    (nextUser: ISessionUser) => {
+      queryClient.clear();
+      setUser(nextUser);
+      setStatus("authenticated");
+    },
+    [queryClient],
+  );
 
   const signOut = useCallback(() => {
     void logout().finally(clearLocalSession);

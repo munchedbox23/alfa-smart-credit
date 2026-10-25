@@ -2,6 +2,7 @@
 module.exports = {
   rootDir: "../..",
   clearMocks: true,
+  globals: { __API_URL__: "/api", __IS_DEV__: false },
   testEnvironment: "jsdom",
   testMatch: ["<rootDir>/src/**/*.test.{ts,tsx}", "<rootDir>/src/**/*.spec.{ts,tsx}"],
   setupFilesAfterEnv: ["<rootDir>/config/jest/setup-jest.ts"],
