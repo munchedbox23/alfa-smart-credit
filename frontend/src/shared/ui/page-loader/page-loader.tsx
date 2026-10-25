@@ -1,7 +1,7 @@
 import { Spinner } from "@alfalab/core-components-spinner";
 import { Typography } from "@alfalab/core-components-typography";
 
-import { Container } from "./styles";
+import { Container, SpinnerBox } from "./styles";
 
 interface IProps {
   label?: string;
@@ -13,9 +13,9 @@ export function PageLoader(props: IProps) {
 
   return (
     <Container as={fullPage ? "main" : "div"} role="status" $fullPage={fullPage}>
-      <span aria-hidden="true">
+      <SpinnerBox aria-hidden="true">
         <Spinner visible preset={24} />
-      </span>
+      </SpinnerBox>
       <Typography.Text view="primary-medium" color="secondary">
         {label}
       </Typography.Text>

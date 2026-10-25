@@ -10,3 +10,7 @@ export const Container = styled.div<{ $fullPage: boolean }>`
   padding: var(--gap-24);
   text-align: center;
 `;
+
+export const SpinnerBox = styled.span`
+  display: inline-flex;
+`;

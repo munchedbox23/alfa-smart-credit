@@ -20,6 +20,7 @@ export const BRAND_TEXT = {
 export const BUTTON_SIZE = {
   small: 40,
   medium: 48,
+  large: 56,
 } as const;
 
 export const ICON_SIZE = {
