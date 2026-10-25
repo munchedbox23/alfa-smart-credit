@@ -1,8 +1,9 @@
 import { type RouteObject, createBrowserRouter } from "react-router-dom";
 
+import { CABINET_PATHS, CABINET_SEGMENTS } from "@shared/routes";
 import { PagesEnums } from "@shared/types";
 
-import { MainLayout, PublicLayout } from "../layouts";
+import { CabinetLayout, MainLayout, PublicLayout } from "../layouts";
 import { ROUTER_PATHS } from "./lib";
 import { RoleRoute } from "./ui/role-route";
 import { RootRouteErrorBoundary, RouteErrorBoundary } from "./ui/route-error-boundary";
@@ -13,6 +14,16 @@ const entrepreneurCabinetPath = ROUTER_PATHS[PagesEnums.ENTREPRENEUR_CABINET];
 const bankCabinetPath = ROUTER_PATHS[PagesEnums.BANK_CABINET];
 const loginPath = ROUTER_PATHS[PagesEnums.LOGIN];
 const privacyPath = ROUTER_PATHS[PagesEnums.PRIVACY];
+const CABINET_NAVIGATION_NOTE = "Все действия\nостаются в кабинете";
+const CABINET_NAVIGATION = [
+  { title: "Обзор", to: CABINET_PATHS.overview, end: true },
+  { title: "Мои заявки", to: CABINET_PATHS.applications },
+  { title: "Финансирование", to: CABINET_PATHS.offers },
+  { title: "Документы", to: CABINET_PATHS.documents },
+  { title: "Компания и доступ", to: CABINET_PATHS.company },
+  { title: "Ассистент", to: CABINET_PATHS.assistant },
+  { title: "Помощь", to: CABINET_PATHS.help, muted: true },
+] as const;
 const rolePaths = { ENTREPRENEUR: entrepreneurCabinetPath, MANAGER: bankCabinetPath } as const;
 
 export const appRoutes: RouteObject[] = [
@@ -89,10 +100,11 @@ export const appRoutes: RouteObject[] = [
         path: entrepreneurCabinetPath,
         element: (
           <RoleRoute allowedRoles={["ENTREPRENEUR"]} redirectTo={loginPath}>
-            <MainLayout
-              title="Кабинет предпринимателя"
-              homePath={homePath}
-              navigation={[{ title: "Обзор", to: entrepreneurCabinetPath }]}
+            <CabinetLayout
+              homePath={entrepreneurCabinetPath}
+              assistantPath={CABINET_PATHS.assistant}
+              navigation={CABINET_NAVIGATION}
+              navigationNote={CABINET_NAVIGATION_NOTE}
             />
           </RoleRoute>
         ),
@@ -102,13 +114,93 @@ export const appRoutes: RouteObject[] = [
             ErrorBoundary: RouteErrorBoundary,
             children: [
               {
-                id: "entrepreneur-cabinet",
+                id: "cabinet-overview",
                 index: true,
                 lazy: async () => {
-                  const { EntrepreneurCabinetPage } = await import(
-                    /* webpackChunkName: "entrepreneur-cabinet-page" */ "@pages/entrepreneur-cabinet"
+                  const { CabinetOverviewPage } = await import(
+                    /* webpackChunkName: "cabinet-overview-page" */ "@pages/cabinet-overview"
                   );
-                  return { Component: EntrepreneurCabinetPage };
+                  return { Component: CabinetOverviewPage };
+                },
+              },
+              {
+                id: "cabinet-applications",
+                path: CABINET_SEGMENTS.applications,
+                lazy: async () => {
+                  const { CabinetApplicationsPage } = await import(
+                    /* webpackChunkName: "cabinet-applications-page" */ "@pages/cabinet-applications"
+                  );
+                  return { Component: CabinetApplicationsPage };
+                },
+              },
+              {
+                id: "application-wizard",
+                path: CABINET_SEGMENTS.draft,
+                lazy: async () => {
+                  const { ApplicationWizardPage } = await import(
+                    /* webpackChunkName: "application-wizard-page" */ "@pages/application-wizard"
+                  );
+                  return { Component: ApplicationWizardPage };
+                },
+              },
+              {
+                id: "application-details",
+                path: CABINET_SEGMENTS.application,
+                lazy: async () => {
+                  const { ApplicationDetailsPage } = await import(
+                    /* webpackChunkName: "application-details-page" */ "@pages/application-details"
+                  );
+                  return { Component: ApplicationDetailsPage };
+                },
+              },
+              {
+                id: "cabinet-company",
+                path: CABINET_SEGMENTS.company,
+                lazy: async () => {
+                  const { CabinetCompanyPage } = await import(
+                    /* webpackChunkName: "cabinet-company-page" */ "@pages/cabinet-company"
+                  );
+                  return { Component: CabinetCompanyPage };
+                },
+              },
+              {
+                id: "cabinet-assistant",
+                path: CABINET_SEGMENTS.assistant,
+                lazy: async () => {
+                  const { CabinetAssistantPage } = await import(
+                    /* webpackChunkName: "cabinet-assistant-page" */ "@pages/cabinet-assistant"
+                  );
+                  return { Component: CabinetAssistantPage };
+                },
+              },
+              {
+                id: "cabinet-help",
+                path: CABINET_SEGMENTS.help,
+                lazy: async () => {
+                  const { CabinetHelpPage } = await import(
+                    /* webpackChunkName: "cabinet-help-page" */ "@pages/cabinet-help"
+                  );
+                  return { Component: CabinetHelpPage };
+                },
+              },
+              {
+                id: "cabinet-documents",
+                path: CABINET_SEGMENTS.documents,
+                lazy: async () => {
+                  const { CabinetDocumentsPage } = await import(
+                    /* webpackChunkName: "cabinet-documents-page" */ "@pages/cabinet-documents"
+                  );
+                  return { Component: CabinetDocumentsPage };
+                },
+              },
+              {
+                id: "cabinet-offers",
+                path: CABINET_SEGMENTS.offers,
+                lazy: async () => {
+                  const { CabinetOffersPage } = await import(
+                    /* webpackChunkName: "cabinet-offers-page" */ "@pages/cabinet-offers"
+                  );
+                  return { Component: CabinetOffersPage };
                 },
               },
             ],
