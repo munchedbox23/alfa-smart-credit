@@ -4,6 +4,7 @@ import (
 	"context"
 	"maps"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -134,6 +135,17 @@ func (r *users) Upsert(_ context.Context, u domain.User) error {
 	defer r.lock()()
 	r.d().users[u.ID] = u
 	return nil
+}
+func (r *users) ListByCompany(_ context.Context, companyID string) ([]domain.User, error) {
+	defer r.lock()()
+	var out []domain.User
+	for _, u := range r.d().users {
+		if u.CompanyID == companyID {
+			out = append(out, u)
+		}
+	}
+	slices.SortFunc(out, func(a, b domain.User) int { return strings.Compare(a.Phone, b.Phone) })
+	return out, nil
 }
 func (r *users) ListDemo(_ context.Context) ([]domain.User, error) {
 	defer r.lock()()
@@ -325,11 +337,11 @@ func (r *applications) UpdateNoBump(_ context.Context, a domain.Application) err
 	r.d().apps[a.ID] = a
 	return nil
 }
-func (r *applications) ListByClient(_ context.Context, clientID string) ([]domain.Application, error) {
+func (r *applications) ListByCompany(_ context.Context, companyID string) ([]domain.Application, error) {
 	defer r.lock()()
 	var out []domain.Application
 	for _, a := range r.d().apps {
-		if a.ClientID == clientID {
+		if a.CompanyID == companyID {
 			out = append(out, a)
 		}
 	}

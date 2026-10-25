@@ -69,6 +69,7 @@ type Actor struct {
 	UserID    string
 	Role      domain.Role
 	CompanyID string
+	CanSign   bool
 }
 
 func (a Actor) isClient() bool  { return a.Role == domain.RoleEntrepreneur }

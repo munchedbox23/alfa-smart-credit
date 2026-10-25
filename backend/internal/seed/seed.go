@@ -18,8 +18,11 @@ const (
 	UserAnna     = "00000000-0000-4000-8000-000000000103"
 	UserVertikal = "00000000-0000-4000-8000-000000000104"
 	UserSezon    = "00000000-0000-4000-8000-000000000105"
-	UserManager1 = "00000000-0000-4000-8000-000000000201"
-	UserManager2 = "00000000-0000-4000-8000-000000000202"
+
+	UserMayakSigner    = "00000000-0000-4000-8000-000000000106"
+	UserVertikalSigner = "00000000-0000-4000-8000-000000000107"
+	UserManager1       = "00000000-0000-4000-8000-000000000201"
+	UserManager2       = "00000000-0000-4000-8000-000000000202"
 
 	CompanyMayak    = "00000000-0000-4000-8000-000000000001"
 	CompanyVektor   = "00000000-0000-4000-8000-000000000002"
@@ -74,36 +77,98 @@ func Products() []domain.Product {
 
 func fin(receipts, expenses, debt *money.Kopecks) domain.Financials {
 	return domain.Financials{ConfirmedMonthlyReceipts: receipts, MonthlyOperatingExpenses: expenses, KnownMonthlyDebtPayment: debt,
-		Period: "последние 12 месяцев (синтетические данные)", Source: "BANK_ACCOUNTS_SYNTHETIC", Coverage: "ALL_BUSINESS", Currency: "RUB"}
+		Period: "апрель–сентябрь 2026", Source: "BANK_ACCOUNTS_SYNTHETIC", Coverage: "ALL_BUSINESS", Currency: "RUB"}
+}
+
+type member struct {
+	id, phone, fullName, position string
+	canSign                       bool
 }
 
 type scenario struct {
-	userID, companyID, phone, fullName, position string
-	company                                      domain.Company
-	limits                                       map[string]int64
+	companyID string
+	members   []member
+	company   domain.Company
+	limits    map[string]int64
 }
 
 func scenarios() []scenario {
 	return []scenario{
-		{UserMayak, CompanyMayak, "+79990000001", "Мария Маякова", "Представитель компании",
-			domain.Company{INN: "7701000001", Name: "ООО «Пекарня Маяк»", LegalForm: "ООО", Activity: "Производство хлебобулочных изделий", Region: "Москва", RegistrationDate: "2019-03-12", BusinessActive: true,
-				Financials: fin(ptr(rub(3_000_000)), ptr(rub(2_000_000)), ptr(rub(200_000)))},
+		{CompanyMayak,
+			[]member{
+				{UserMayak, "+79990000001", "Анна Кузнецова", "Заместитель руководителя", false},
+				{UserMayakSigner, "+79990000006", "Иван Петров", "Руководитель", true},
+			},
+			domain.Company{INN: "7701000001", Name: "ООО «Пекарня Маяк»", LegalForm: "ООО", Activity: "Производство хлеба и розничная торговля", Region: "Москва", RegistrationDate: "2019-03-12", BusinessActive: true,
+				Financials: fin(ptr(rub(3_000_000)), ptr(rub(2_000_000)), ptr(rub(200_000))),
+				Task: domain.FinancingTask{
+					Title: "Оборотный запас для новой точки", ShortTitle: "Запас для новой точки",
+					Summary: "Сравнили разовую закупку, кассовый разрыв и повторяющиеся закупки.",
+					Recommendations: []domain.Recommendation{
+						{ProductID: ProdCreditUnsecured, Badge: "Под задачу", Purpose: "Для разовой закупки", Hint: "Для разовой закупки",
+							Reason: "Разовая закупка для новой точки. Регулярные поступления бизнеса.", Amount: rub(1_200_000), TermMonths: 24},
+						{ProductID: ProdOverdraft, Badge: "При кассовом разрыве", Hint: "Если расходы раньше поступлений",
+							Reason: "Если деньги нужны до ожидаемого поступления.", Amount: rub(600_000), TermMonths: 12},
+						{ProductID: ProdLineRevUnsec, Badge: "Для повторных закупок", Hint: "Если закупки повторяются",
+							Reason: "Если понадобится несколько выборок в течение договора.", Amount: rub(1_500_000), TermMonths: 24},
+					}}},
 			map[string]int64{ProdCreditUnsecured: 5_000_000, ProdCreditSecured: 10_000_000, ProdLineRevUnsec: 3_000_000, ProdOverdraft: 1_000_000, ProdCard: 500_000}},
-		{UserVektor, CompanyVektor, "+79990000002", "Виктор Векторов", "Представитель компании",
+		{CompanyVektor,
+			[]member{{UserVektor, "+79990000002", "Виктор Векторов", "Директор", true}},
 			domain.Company{INN: "7701000002", Name: "ООО «Вектор»", LegalForm: "ООО", Activity: "Оптовая торговля", Region: "Санкт-Петербург", RegistrationDate: "2016-09-01", BusinessActive: false,
-				Financials: fin(ptr(rub(1_800_000)), ptr(rub(1_200_000)), ptr(rub(100_000)))},
+				Financials: fin(ptr(rub(1_800_000)), ptr(rub(1_200_000)), ptr(rub(100_000))),
+				Task: domain.FinancingTask{
+					Title: "Пополнение оборотных средств", ShortTitle: "Оборотные средства",
+					Summary: "Сравнили кредит на оборотные средства и овердрафт.",
+					Recommendations: []domain.Recommendation{
+						{ProductID: ProdCreditUnsecured, Badge: "Под задачу", Purpose: "Для разовой закупки", Hint: "Для разовой закупки",
+							Reason: "Разовое пополнение оборотных средств.", Amount: rub(600_000), TermMonths: 12},
+						{ProductID: ProdOverdraft, Badge: "При кассовом разрыве", Hint: "Если расходы раньше поступлений",
+							Reason: "Если деньги нужны до ожидаемого поступления.", Amount: rub(500_000), TermMonths: 12},
+					}}},
 			map[string]int64{ProdCreditUnsecured: 2_000_000, ProdOverdraft: 500_000}},
-		{UserAnna, CompanyAnna, "+79990000003", "Анна Смирнова", "Индивидуальный предприниматель",
+		{CompanyAnna,
+			[]member{{UserAnna, "+79990000003", "Анна Смирнова", "Индивидуальный предприниматель", true}},
 			domain.Company{INN: "770100000003", Name: "ИП Анна Смирнова", LegalForm: "ИП", Activity: "Услуги общественного питания", Region: "Казань", RegistrationDate: "2021-05-20", BusinessActive: true,
-				Financials: fin(ptr(rub(2_300_000)), nil, ptr(rub(100_000)))},
+				Financials: fin(ptr(rub(2_300_000)), nil, ptr(rub(100_000))),
+				Task: domain.FinancingTask{
+					Title: "Расширение зала", ShortTitle: "Расширение зала",
+					Summary: "Сравнили кредит на расширение и бизнес-карту для текущих расходов.",
+					Recommendations: []domain.Recommendation{
+						{ProductID: ProdCreditUnsecured, Badge: "Под задачу", Purpose: "Для разовой закупки", Hint: "Для разовой закупки",
+							Reason: "Разовые вложения в расширение зала.", Amount: rub(2_000_000), TermMonths: 24},
+						{ProductID: ProdCard, Badge: "Для текущих расходов", Hint: "Для текущих расходов",
+							Reason: "Если нужен лимит на регулярные закупки.", Amount: rub(300_000), TermMonths: 12},
+					}}},
 			map[string]int64{ProdCreditUnsecured: 3_000_000, ProdCard: 300_000}},
-		{UserVertikal, CompanyVertikal, "+79990000004", "Владимир Вертикалев", "Представитель компании",
+		{CompanyVertikal,
+			[]member{
+				{UserVertikal, "+79990000004", "Мария Орлова", "Финансовый менеджер", false},
+				{UserVertikalSigner, "+79990000007", "Павел Громов", "Генеральный директор", true},
+			},
 			domain.Company{INN: "7701000004", Name: "ООО «Вертикаль»", LegalForm: "ООО", Activity: "Строительство", Region: "Екатеринбург", RegistrationDate: "2014-11-03", BusinessActive: true,
-				Financials: fin(ptr(rub(5_000_000)), ptr(rub(3_400_000)), ptr(rub(300_000)))},
+				Financials: fin(ptr(rub(5_000_000)), ptr(rub(3_400_000)), ptr(rub(300_000))),
+				Task: domain.FinancingTask{
+					Title: "Финансирование проекта частями", ShortTitle: "Проект частями",
+					Summary: "Сравнили поэтапное финансирование с получением всей суммы сразу.",
+					Recommendations: []domain.Recommendation{
+						{ProductID: ProdLineRevSecured, Badge: "Под задачу", Hint: "Для поэтапного финансирования",
+							Reason: "Для поэтапного финансирования и повторных выборок.", Amount: rub(10_000_000), TermMonths: 36},
+						{ProductID: ProdCreditSecured, Badge: "Альтернатива", Hint: "Если вся сумма нужна сразу",
+							Reason: "Если вся сумма нужна сразу. Потребуется оценка обеспечения.", Amount: rub(10_000_000), TermMonths: 36},
+					}}},
 			map[string]int64{ProdCreditUnsecured: 12_000_000, ProdCreditSecured: 30_000_000, ProdLineRevSecured: 20_000_000}},
-		{UserSezon, CompanySezon, "+79990000005", "Сергей Сезонов", "Представитель компании",
+		{CompanySezon,
+			[]member{{UserSezon, "+79990000005", "Сергей Сезонов", "Директор", true}},
 			domain.Company{INN: "7701000005", Name: "ООО «Сезон»", LegalForm: "ООО", Activity: "Сезонная торговля", Region: "Сочи", RegistrationDate: "2018-02-14", BusinessActive: true,
-				Financials: fin(ptr(rub(1_100_000)), ptr(rub(1_000_000)), ptr(rub(0)))},
+				Financials: fin(ptr(rub(1_100_000)), ptr(rub(1_000_000)), ptr(rub(0))),
+				Task: domain.FinancingTask{
+					Title: "Сезонная закупка товара", ShortTitle: "Сезонная закупка",
+					Summary: "Сравнили кредит на закупку перед сезоном с другими вариантами.",
+					Recommendations: []domain.Recommendation{
+						{ProductID: ProdCreditUnsecured, Badge: "Под задачу", Purpose: "Для разовой закупки", Hint: "Для разовой закупки",
+							Reason: "Разовая закупка перед сезоном.", Amount: rub(3_000_000), TermMonths: 24},
+					}}},
 			map[string]int64{ProdCreditUnsecured: 3_000_000}},
 	}
 }
@@ -126,9 +191,11 @@ func Load(ctx context.Context, r port.Repos, hasher port.PasswordHasher) error {
 		if err := r.Companies.Upsert(ctx, s.company); err != nil {
 			return err
 		}
-		if err := r.Users.Upsert(ctx, domain.User{ID: s.userID, Phone: s.phone, PasswordHash: hash, Role: domain.RoleEntrepreneur,
-			FullName: s.fullName, Position: s.position, CompanyID: s.companyID, Demo: true}); err != nil {
-			return err
+		for _, m := range s.members {
+			if err := r.Users.Upsert(ctx, domain.User{ID: m.id, Phone: m.phone, PasswordHash: hash, Role: domain.RoleEntrepreneur,
+				FullName: m.fullName, Position: m.position, CompanyID: s.companyID, CanSign: m.canSign, Demo: true}); err != nil {
+				return err
+			}
 		}
 		for pid, lim := range s.limits {
 			if err := r.Offers.Upsert(ctx, domain.Offer{CompanyID: s.companyID, ProductID: pid, PersonalLimit: rub(lim),

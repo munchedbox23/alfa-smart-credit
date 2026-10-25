@@ -16,7 +16,7 @@ func (s *Service) loadApp(ctx context.Context, r port.Repos, a Actor, id string)
 		return app, err
 	}
 	switch {
-	case a.isClient() && app.ClientID == a.UserID:
+	case a.isClient() && app.CompanyID == a.CompanyID:
 		return app, nil
 	case a.isManager() && app.Status != domain.StatusDraft:
 		return app, nil
@@ -328,7 +328,7 @@ func (s *Service) ListApplications(ctx context.Context, a Actor) ([]ApplicationL
 		return nil, domain.Forbidden()
 	}
 	r := s.Store.Repos()
-	apps, err := r.Applications.ListByClient(ctx, a.UserID)
+	apps, err := r.Applications.ListByCompany(ctx, a.CompanyID)
 	if err != nil {
 		return nil, err
 	}
@@ -351,14 +351,23 @@ func (s *Service) listItems(ctx context.Context, r port.Repos, apps []domain.App
 		}
 		it := ApplicationListItem{
 			ID: app.ID, Number: app.Number, Product: ProductRef{ID: p.ID, Name: p.Name, Family: p.Family},
-			NeedPurpose: app.Form.NeedPurpose, RequestedAmount: app.Form.RequestedAmount,
+			NeedPurpose: app.Form.NeedPurpose, NeedText: app.Form.NeedText, RequestedAmount: app.Form.RequestedAmount,
 			RequestedTerm: app.Form.RequestedTermMonths, Status: app.Status, StatusLabel: statusLabel(app.Status),
 			Version: app.Version, SubmittedAt: app.SubmittedAt, UpdatedAt: app.UpdatedAt,
 		}
+		subject := p.Name
+		if app.Form.NeedText != "" {
+			subject = app.Form.NeedText
+		}
 		if app.Status == domain.StatusDraft {
-			it.Title = "Черновик · " + p.Name
+			it.Title = "Черновик · " + subject
 		} else {
-			it.Title = "№" + itoa(app.Number) + " · " + p.Name
+			it.Title = "№" + itoa(app.Number) + " · " + subject
+		}
+		if app.Status == domain.StatusApproved {
+			if d, err := r.Disbursements.Get(ctx, app.ID); err == nil {
+				it.DisbursementStatus, it.HandedOff = d.Status, d.HandedOffTo != ""
+			}
 		}
 		if forManager {
 			name, ok := companies[app.CompanyID]
@@ -488,6 +497,16 @@ func (s *Service) buildView(ctx context.Context, r port.Repos, a Actor, app doma
 			if d, err := r.Disbursements.Get(ctx, app.ID); err == nil {
 				v.Disbursement = &DisbursementView{Status: d.Status, Terms: d.Terms, Simulated: true,
 					AcceptedAt: d.AcceptedAt, SignedAt: d.SignedAt, DisbursedAt: d.DisbursedAt}
+				if d.HandedOffTo != "" {
+					if v.Disbursement.HandOff, err = s.handOffView(ctx, r, d); err != nil {
+						return v, err
+					}
+				}
+				if d.SignedBy != "" {
+					if signer, err := r.Users.ByID(ctx, d.SignedBy); err == nil {
+						v.Disbursement.SignedBy = &PersonRef{ID: signer.ID, FullName: signer.FullName, Position: signer.Position}
+					}
+				}
 			}
 		}
 	}
@@ -505,6 +524,23 @@ func (s *Service) buildView(ctx context.Context, r port.Repos, a Actor, app doma
 	}
 	v.AvailableActions = availableActions(a, app, v.InfoRequest != nil, v.Disbursement, v.Internal)
 	return v, nil
+}
+
+func (s *Service) handOffView(ctx context.Context, r port.Repos, d domain.Disbursement) (*HandOffView, error) {
+	signer, err := r.Users.ByID(ctx, d.HandedOffTo)
+	if err != nil {
+		return nil, err
+	}
+	by, err := r.Users.ByID(ctx, d.HandedOffBy)
+	if err != nil {
+		return nil, err
+	}
+	ref := func(u domain.User) PersonRef { return PersonRef{ID: u.ID, FullName: u.FullName, Position: u.Position} }
+	h := &HandOffView{Signer: ref(signer), By: ref(by)}
+	if d.HandedOffAt != nil {
+		h.At = *d.HandedOffAt
+	}
+	return h, nil
 }
 
 func infoView(r domain.InfoRequest, manager bool) InfoRequestView {
@@ -588,11 +624,13 @@ func availableActions(a Actor, app domain.Application, openReq bool, disb *Disbu
 			}
 		case domain.StatusApproved:
 			if disb != nil {
-				switch disb.Status {
-				case domain.DisbOfferPending:
-					acts = append(acts, "accept_offer")
-				case domain.DisbOfferAccepted:
+				switch {
+				case disb.Status == domain.DisbOfferPending && a.CanSign:
+					acts = append(acts, "accept_offer", "sign")
+				case disb.Status == domain.DisbOfferAccepted && a.CanSign:
 					acts = append(acts, "sign")
+				case disb.Status == domain.DisbOfferPending && disb.HandOff == nil:
+					acts = append(acts, "hand_off")
 				}
 			}
 		}

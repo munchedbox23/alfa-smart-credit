@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"slices"
 	"time"
 
 	"github.com/munchedbox23/alfa-smart-credit/backend/internal/core/domain"
@@ -20,13 +21,18 @@ type CompanyView struct {
 	Financials       *domain.Financials `json:"financials,omitempty"`
 }
 
+type Permissions struct {
+	CanSign bool `json:"can_sign"`
+}
+
 type UserView struct {
-	ID       string       `json:"id"`
-	Role     domain.Role  `json:"role"`
-	FullName string       `json:"full_name"`
-	Position string       `json:"position"`
-	Phone    string       `json:"phone"`
-	Company  *CompanyView `json:"company,omitempty"`
+	ID          string       `json:"id"`
+	Role        domain.Role  `json:"role"`
+	FullName    string       `json:"full_name"`
+	Position    string       `json:"position"`
+	Phone       string       `json:"phone"`
+	Permissions Permissions  `json:"permissions"`
+	Company     *CompanyView `json:"company,omitempty"`
 }
 
 func companyView(c domain.Company, withFinancials bool) *CompanyView {
@@ -40,7 +46,8 @@ func companyView(c domain.Company, withFinancials bool) *CompanyView {
 }
 
 func (s *Service) userView(ctx context.Context, r port.Repos, u domain.User) (UserView, error) {
-	v := UserView{ID: u.ID, Role: u.Role, FullName: u.FullName, Position: u.Position, Phone: u.Phone}
+	v := UserView{ID: u.ID, Role: u.Role, FullName: u.FullName, Position: u.Position, Phone: u.Phone,
+		Permissions: Permissions{CanSign: u.CanSign}}
 	if u.CompanyID != "" {
 		c, err := r.Companies.ByID(ctx, u.CompanyID)
 		if err != nil {
@@ -146,6 +153,63 @@ func (s *Service) Offers(ctx context.Context, a Actor) ([]OfferView, error) {
 	return out, nil
 }
 
+type TaskView struct {
+	Title      string `json:"title"`
+	ShortTitle string `json:"short_title"`
+	Summary    string `json:"summary"`
+}
+
+type RecommendationView struct {
+	ProductID          string        `json:"product_id"`
+	Rank               int           `json:"rank"`
+	Badge              string        `json:"badge"`
+	Purpose            string        `json:"purpose"`
+	Hint               string        `json:"hint"`
+	Reason             string        `json:"reason"`
+	SuggestedAmount    money.Kopecks `json:"suggested_amount"`
+	SuggestedTermMonth int           `json:"suggested_term_months"`
+}
+
+type PersonalOffersView struct {
+	Items           []OfferView          `json:"items"`
+	Task            *TaskView            `json:"task,omitempty"`
+	Recommendations []RecommendationView `json:"recommendations"`
+}
+
+func (s *Service) PersonalOffers(ctx context.Context, a Actor) (PersonalOffersView, error) {
+	items, err := s.Offers(ctx, a)
+	if err != nil {
+		return PersonalOffersView{}, err
+	}
+	out := PersonalOffersView{Items: items, Recommendations: []RecommendationView{}}
+	if a.CompanyID == "" {
+		return out, nil
+	}
+	company, err := s.Store.Repos().Companies.ByID(ctx, a.CompanyID)
+	if err != nil {
+		return out, err
+	}
+	task := company.Task
+	if task.Title != "" {
+		out.Task = &TaskView{Title: task.Title, ShortTitle: task.ShortTitle, Summary: task.Summary}
+	}
+	byID := map[string]OfferView{}
+	for _, o := range items {
+		byID[o.ProductID] = o
+	}
+	for _, rec := range task.Recommendations {
+		o, ok := byID[rec.ProductID]
+		if !ok || o.PersonalLimit == nil || !slices.Contains(o.AllowedTerms, rec.TermMonths) {
+			continue
+		}
+		out.Recommendations = append(out.Recommendations, RecommendationView{
+			ProductID: rec.ProductID, Rank: len(out.Recommendations) + 1, Badge: rec.Badge, Purpose: rec.Purpose, Hint: rec.Hint, Reason: rec.Reason,
+			SuggestedAmount: min(rec.Amount, *o.PersonalLimit), SuggestedTermMonth: rec.TermMonths,
+		})
+	}
+	return out, nil
+}
+
 func effectiveLimit(p domain.Product, offers []domain.Offer) money.Kopecks {
 	limit := p.MaxAmount
 	for _, o := range offers {
@@ -207,6 +271,18 @@ type DecisionView struct {
 	PolicyVersion   string   `json:"policy_version,omitempty"`
 }
 
+type PersonRef struct {
+	ID       string `json:"id"`
+	FullName string `json:"full_name"`
+	Position string `json:"position"`
+}
+
+type HandOffView struct {
+	Signer PersonRef `json:"signer"`
+	By     PersonRef `json:"by"`
+	At     time.Time `json:"at"`
+}
+
 type DisbursementView struct {
 	Status      domain.DisbursementStatus `json:"status"`
 	Terms       domain.ApprovedTerms      `json:"terms"`
@@ -214,6 +290,8 @@ type DisbursementView struct {
 	AcceptedAt  *time.Time                `json:"accepted_at,omitempty"`
 	SignedAt    *time.Time                `json:"signed_at,omitempty"`
 	DisbursedAt *time.Time                `json:"disbursed_at,omitempty"`
+	HandOff     *HandOffView              `json:"hand_off,omitempty"`
+	SignedBy    *PersonRef                `json:"signed_by,omitempty"`
 }
 
 type StageRunView struct {
@@ -311,6 +389,7 @@ type ApplicationListItem struct {
 	Product         ProductRef     `json:"product"`
 	CompanyName     string         `json:"company_name,omitempty"`
 	NeedPurpose     string         `json:"need_purpose,omitempty"`
+	NeedText        string         `json:"need_text,omitempty"`
 	RequestedAmount *money.Kopecks `json:"requested_amount,omitempty"`
 	RequestedTerm   *int           `json:"requested_term_months,omitempty"`
 	Status          domain.Status  `json:"status"`
@@ -319,6 +398,9 @@ type ApplicationListItem struct {
 	SubmittedAt     *time.Time     `json:"submitted_at,omitempty"`
 	UpdatedAt       time.Time      `json:"updated_at"`
 	PrimaryAction   string         `json:"primary_action"`
+
+	DisbursementStatus domain.DisbursementStatus `json:"disbursement_status,omitempty"`
+	HandedOff          bool                      `json:"handed_off,omitempty"`
 
 	ManualRouteReason string `json:"manual_route_reason,omitempty"`
 	AssignedManagerID string `json:"assigned_manager_id,omitempty"`

@@ -120,11 +120,17 @@ paths:
         content: { application/json: { schema: { type: object, required: [profile_id], properties: { profile_id: { type: string } } } } }
       responses: { '201': { description: ok }, '400': { $ref: '#/components/responses/Err' } }
   /me:
-    get: { summary: Профиль и компания, responses: { '200': { description: ok }, '401': { $ref: '#/components/responses/Err' } } }
+    get: { summary: "Профиль, компания и права (permissions.can_sign — право подписи)", responses: { '200': { description: ok }, '401': { $ref: '#/components/responses/Err' } } }
   /offers:
-    get: { summary: Продукты с персональными лимитами клиента, responses: { '200': { description: "{items:[Offer]}" } } }
+    get:
+      summary: Витрина клиента — продукты с личными лимитами и подбор под задачу компании
+      description: |
+        `items` — все активные продукты (личный лимит задан, если банк его определил). `task` — задача компании,
+        `recommendations` — подбор: сервер оставляет только доступные продукты, режет сумму до личного лимита и
+        проверяет срок. Сейчас подбор синтетический; ML-сервис заменит только ранжирование и объяснение.
+      responses: { '200': { description: "{items:[Offer], task:{title,short_title,summary}, recommendations:[{product_id,rank,badge,purpose,hint,reason,suggested_amount,suggested_term_months}]}" } }
   /applications:
-    get: { summary: Мои заявки (клиент), responses: { '200': { description: "{items:[ApplicationListItem]}" } } }
+    get: { summary: Заявки компании (видны всем представителям), responses: { '200': { description: "{items:[ApplicationListItem]}" } } }
     post:
       summary: Создать черновик по продукту (значения из калькулятора допустимы)
       requestBody:
@@ -159,12 +165,15 @@ paths:
         required: true
         content: { application/json: { schema: { type: object, required: [expected_version, values], properties: { expected_version: { type: integer }, operation_key: { type: string }, request_id: { type: string }, values: { $ref: '#/components/schemas/Form' } } } } }
       responses: { '202': { description: Application }, '409': { $ref: '#/components/responses/Err' }, '422': { $ref: '#/components/responses/Err' } }
+  /applications/{id}/offer/handoff:
+    parameters: [ { name: id, in: path, required: true, schema: { type: string } } ]
+    post: { summary: "Передать одобренное предложение подписанту компании (для представителя без права подписи)", responses: { '200': { description: "Application, disbursement.hand_off" }, '403': { $ref: '#/components/responses/Err' }, '409': { $ref: '#/components/responses/Err' } } }
   /applications/{id}/offer/accept:
     parameters: [ { name: id, in: path, required: true, schema: { type: string } } ]
-    post: { summary: "Моделируемая выдача: принять предложение", responses: { '200': { description: Application }, '409': { $ref: '#/components/responses/Err' } } }
+    post: { summary: "Моделируемая выдача: принять предложение (только с правом подписи)", responses: { '200': { description: Application }, '403': { $ref: '#/components/responses/Err' }, '409': { $ref: '#/components/responses/Err' } } }
   /applications/{id}/offer/sign:
     parameters: [ { name: id, in: path, required: true, schema: { type: string } } ]
-    post: { summary: "Моделируемая выдача: подписать (деньги «зачисляет» worker)", responses: { '202': { description: Application }, '409': { $ref: '#/components/responses/Err' } } }
+    post: { summary: "Моделируемая выдача: подтвердить условия и подписать (из OFFER_PENDING включает принятие); деньги «зачисляет» worker", responses: { '202': { description: Application }, '403': { $ref: '#/components/responses/Err' }, '409': { $ref: '#/components/responses/Err' } } }
   /assistant/messages:
     post:
       summary: Сообщение ИИ-ассистенту (пока заглушка за портом)

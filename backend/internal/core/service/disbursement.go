@@ -14,7 +14,7 @@ type OfferActionInput struct {
 }
 
 func (s *Service) AcceptOffer(ctx context.Context, a Actor, in OfferActionInput) (any, error) {
-	return s.disbStep(ctx, a, in, "accept", domain.DisbOfferPending, domain.DisbOfferAccepted, "OFFER_ACCEPTED", "Клиент принял предложение")
+	return s.disbStep(ctx, a, in, "accept", domain.DisbOfferPending, domain.DisbOfferAccepted, "OFFER_ACCEPTED", "Подписант принял предложение")
 }
 
 func (s *Service) SignContract(ctx context.Context, a Actor, in OfferActionInput) (any, error) {
@@ -23,7 +23,7 @@ func (s *Service) SignContract(ctx context.Context, a Actor, in OfferActionInput
 
 func (s *Service) disbStep(ctx context.Context, a Actor, in OfferActionInput, scope string,
 	from, to domain.DisbursementStatus, code, msg string) (any, error) {
-	if !a.isClient() {
+	if !a.isClient() || !a.CanSign {
 		return nil, domain.Forbidden()
 	}
 	return s.run(ctx, a, in.OperationKey, scope+":"+in.ID, in, func(r port.Repos) (any, error) {
@@ -38,16 +38,23 @@ func (s *Service) disbStep(ctx context.Context, a Actor, in OfferActionInput, sc
 			}
 			return nil, err
 		}
+		now := s.Clock.Now()
+		if to == domain.DisbSigned && d.Status == domain.DisbOfferPending {
+			d.Status, d.AcceptedAt = domain.DisbOfferAccepted, &now
+			if err := s.addEvent(ctx, r, domain.Event{ApplicationID: app.ID, Code: "OFFER_ACCEPTED", AppVersion: app.Version,
+				ActorType: "ENTREPRENEUR", ActorID: a.UserID, Message: "Подписант принял предложение"}); err != nil {
+				return nil, err
+			}
+		}
 		if d.Status != from {
 			return nil, domain.Conflict("invalid_step", "Это действие сейчас недоступно")
 		}
-		now := s.Clock.Now()
 		d.Status = to
 		switch to {
 		case domain.DisbOfferAccepted:
 			d.AcceptedAt = &now
 		case domain.DisbSigned:
-			d.SignedAt = &now
+			d.SignedAt, d.SignedBy = &now, a.UserID
 		}
 		if err := r.Disbursements.Upsert(ctx, d); err != nil {
 			return nil, err
@@ -64,6 +71,58 @@ func (s *Service) disbStep(ctx context.Context, a Actor, in OfferActionInput, sc
 		}
 		return s.buildView(ctx, r, a, app)
 	})
+}
+
+func (s *Service) HandOffOffer(ctx context.Context, a Actor, in OfferActionInput) (any, error) {
+	if !a.isClient() {
+		return nil, domain.Forbidden()
+	}
+	if a.CanSign {
+		return nil, domain.Conflict("signer_can_sign", "У вас есть право подписи: примите предложение сами")
+	}
+	return s.run(ctx, a, in.OperationKey, "handoff:"+in.ID, in, func(r port.Repos) (any, error) {
+		app, err := s.loadApp(ctx, r, a, in.ID)
+		if err != nil {
+			return nil, err
+		}
+		d, err := r.Disbursements.Get(ctx, app.ID)
+		if err != nil {
+			if errors.Is(err, domain.ErrNotFound) {
+				return nil, domain.Conflict("no_offer", "По заявке нет одобренного предложения")
+			}
+			return nil, err
+		}
+		if d.Status != domain.DisbOfferPending || d.HandedOffTo != "" {
+			return nil, domain.Conflict("invalid_step", "Это действие сейчас недоступно")
+		}
+		signer, err := s.companySigner(ctx, r, app.CompanyID)
+		if err != nil {
+			return nil, err
+		}
+		now := s.Clock.Now()
+		d.HandedOffTo, d.HandedOffBy, d.HandedOffAt = signer.ID, a.UserID, &now
+		if err := r.Disbursements.Upsert(ctx, d); err != nil {
+			return nil, err
+		}
+		if err := s.addEvent(ctx, r, domain.Event{ApplicationID: app.ID, Code: "OFFER_HANDED_OFF", AppVersion: app.Version,
+			ActorType: "ENTREPRENEUR", ActorID: a.UserID, Message: "Предложение передано подписанту: " + signer.FullName}); err != nil {
+			return nil, err
+		}
+		return s.buildView(ctx, r, a, app)
+	})
+}
+
+func (s *Service) companySigner(ctx context.Context, r port.Repos, companyID string) (domain.User, error) {
+	users, err := r.Users.ListByCompany(ctx, companyID)
+	if err != nil {
+		return domain.User{}, err
+	}
+	for _, u := range users {
+		if u.CanSign {
+			return u, nil
+		}
+	}
+	return domain.User{}, domain.Conflict("no_signer", "В компании нет уполномоченного подписанта")
 }
 
 func (s *Service) disburse(ctx context.Context, job domain.Job) error {
