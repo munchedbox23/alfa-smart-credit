@@ -41,13 +41,6 @@ export const Step = styled.article`
     line-height: 1.3;
   }
 
-  p {
-    margin: 8px 0 0;
-    color: var(--color-light-text-secondary);
-    font-size: 14px;
-    line-height: 1.45;
-  }
-
   @media (width <= 820px) {
     &:nth-child(3) {
       padding-left: 0;
@@ -69,6 +62,13 @@ export const Step = styled.article`
       border-bottom: 0;
     }
   }
+`;
+
+export const StepText = styled.p`
+  margin: 8px 0 0;
+  color: var(--color-light-text-secondary);
+  font-size: 14px;
+  line-height: 1.45;
 `;
 
 export const StepNumber = styled.span<{ $active: boolean }>`

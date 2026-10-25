@@ -4,7 +4,7 @@ import { LANDING_SECTION_IDS } from "@shared/constants";
 
 import { PROCESS_STEPS } from "../../model";
 import { Section, SectionSubtitle, SectionTitle } from "../styles";
-import { Step, StepNumber, Steps, StepsSection } from "./styles";
+import { Step, StepNumber, StepText, Steps, StepsSection } from "./styles";
 
 export function ProcessSection() {
   return (
@@ -21,7 +21,7 @@ export function ProcessSection() {
               <Typography.Title tag="h3" view="xsmall" font="system" weight="medium">
                 {step.title}
               </Typography.Title>
-              <p>{step.description}</p>
+              <StepText>{step.description}</StepText>
             </Step>
           ))}
         </Steps>

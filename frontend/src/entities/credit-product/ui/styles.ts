@@ -90,32 +90,30 @@ export const Facts = styled.div`
   gap: 16px;
   margin-top: auto;
 
-  small {
-    display: block;
-    margin-bottom: 7px;
-    color: var(--color-light-text-secondary);
-    font-size: 12px;
-    line-height: 16px;
+  @media (width <= 520px) {
+    gap: 8px;
   }
+`;
 
-  strong {
-    font-size: 24px;
-    font-weight: 500;
-    line-height: 1.2;
-    white-space: nowrap;
-  }
+export const FactLabel = styled.small`
+  display: block;
+  margin-bottom: 7px;
+  color: var(--color-light-text-secondary);
+  font-size: 12px;
+  line-height: 16px;
+`;
+
+export const FactValue = styled.strong`
+  font-size: 24px;
+  font-weight: 500;
+  line-height: 1.2;
+  white-space: nowrap;
 
   @media (width <= 1180px) {
-    strong {
-      font-size: 20px;
-    }
+    font-size: 20px;
   }
 
   @media (width <= 520px) {
-    gap: 8px;
-
-    strong {
-      font-size: 16px;
-    }
+    font-size: 16px;
   }
 `;

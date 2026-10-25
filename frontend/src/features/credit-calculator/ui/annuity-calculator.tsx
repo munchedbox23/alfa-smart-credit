@@ -3,13 +3,15 @@ import { Input } from "@alfalab/core-components-input";
 
 import type { ICreditProduct } from "@entities/credit-product";
 import { formatCompactMoney, formatMoney } from "@shared/lib";
-import { Container } from "@shared/styles";
+import { Container, Text } from "@shared/styles";
 
 import { CALCULATOR_LIMITS } from "../constants";
 import { type CalculatorAction, useCreditCalculator } from "../model";
 import {
   Controls,
+  DetailLabel,
   DetailList,
+  DetailValue,
   Disclaimer,
   FieldGrid,
   Grid,
@@ -17,8 +19,13 @@ import {
   Range,
   RangeLabels,
   Result,
+  ResultLabel,
   StaticField,
+  StaticLabel,
+  StaticValue,
   TermField,
+  TermLabel,
+  TermSelect,
   Value,
 } from "./styles";
 
@@ -60,13 +67,13 @@ export function AnnuityCalculator(props: IProps) {
           onChange={(event) => setAmount(Number(event.currentTarget.value))}
         />
         <RangeLabels>
-          <span>{formatCompactMoney(product.minAmount)}</span>
-          <span>{formatCompactMoney(product.maxAmount)}</span>
+          <Text>{formatCompactMoney(product.minAmount)}</Text>
+          <Text>{formatCompactMoney(product.maxAmount)}</Text>
         </RangeLabels>
         <FieldGrid>
           <TermField>
-            <span>{product.termLabel}</span>
-            <select
+            <TermLabel>{product.termLabel}</TermLabel>
+            <TermSelect
               value={form.term}
               onChange={(event) => setTerm(Number(event.currentTarget.value))}
             >
@@ -75,11 +82,11 @@ export function AnnuityCalculator(props: IProps) {
                   {term} мес.
                 </option>
               ))}
-            </select>
+            </TermSelect>
           </TermField>
           <StaticField>
-            <span>Ставка по продукту</span>
-            <strong>от {product.rate}% годовых</strong>
+            <StaticLabel>Ставка по продукту</StaticLabel>
+            <StaticValue>от {product.rate}% годовых</StaticValue>
           </StaticField>
         </FieldGrid>
         <Button view="secondary" size={BUTTON_SIZE} block onClick={calculate}>
@@ -87,13 +94,13 @@ export function AnnuityCalculator(props: IProps) {
         </Button>
       </Controls>
       <Result aria-live="polite">
-        <span>Примерный платёж в месяц</span>
+        <ResultLabel>Примерный платёж в месяц</ResultLabel>
         <Value>{formatMoney(calculation.payment)}</Value>
         <DetailList>
-          <span>Сумма платежей</span>
-          <strong>{formatMoney(calculation.total)}</strong>
-          <span>Переплата</span>
-          <strong>{formatMoney(calculation.overpayment)}</strong>
+          <DetailLabel>Сумма платежей</DetailLabel>
+          <DetailValue>{formatMoney(calculation.total)}</DetailValue>
+          <DetailLabel>Переплата</DetailLabel>
+          <DetailValue>{formatMoney(calculation.overpayment)}</DetailValue>
         </DetailList>
         <Container>
           {action?.(selection)}

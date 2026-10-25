@@ -6,14 +6,14 @@ export const FaqList = styled.div`
 
 export const FaqItem = styled.details`
   border-top: 1px solid var(--color-light-neutral-translucent-200);
+`;
 
-  p {
-    max-width: 760px;
-    padding: 0 48px 20px 0;
-    color: var(--color-light-text-secondary);
-    font-size: 16px;
-    line-height: 1.6;
-  }
+export const FaqAnswer = styled.p`
+  max-width: 760px;
+  padding: 0 48px 20px 0;
+  color: var(--color-light-text-secondary);
+  font-size: 16px;
+  line-height: 1.6;
 `;
 
 export const FaqSummary = styled.summary`

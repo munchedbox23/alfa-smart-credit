@@ -1,5 +1,5 @@
 import type { IFaqItem } from "../model";
-import { FaqItem, FaqList, FaqSummary } from "./styles";
+import { FaqAnswer, FaqItem, FaqList, FaqSummary } from "./styles";
 
 interface IProps {
   items: readonly IFaqItem[];
@@ -13,7 +13,7 @@ export function Faq(props: IProps) {
       {items.map((item) => (
         <FaqItem key={item.question}>
           <FaqSummary>{item.question}</FaqSummary>
-          <p>{item.answer}</p>
+          <FaqAnswer>{item.answer}</FaqAnswer>
         </FaqItem>
       ))}
     </FaqList>

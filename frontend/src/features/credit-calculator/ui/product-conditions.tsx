@@ -7,6 +7,8 @@ import { createCalculatorSelection, createCalculatorState, formatTermRange } fro
 import type { CalculatorAction } from "../model";
 import {
   Condition,
+  ConditionTerm,
+  ConditionValue,
   Conditions,
   Controls,
   Disclaimer,
@@ -15,6 +17,7 @@ import {
   ProductDescription,
   Result,
   ResultDescription,
+  ResultLabel,
   ResultTitle,
 } from "./styles";
 
@@ -38,27 +41,27 @@ export function ProductConditions(props: IProps) {
         <ProductDescription>{product.description}</ProductDescription>
         <Conditions>
           <Condition>
-            <dt>Доступная сумма</dt>
-            <dd>
+            <ConditionTerm>Доступная сумма</ConditionTerm>
+            <ConditionValue>
               {formatCompactMoney(product.minAmount)}–{formatCompactMoney(product.maxAmount)}
-            </dd>
+            </ConditionValue>
           </Condition>
           <Condition>
-            <dt>Срок</dt>
-            <dd>{formatTermRange(product.terms)}</dd>
+            <ConditionTerm>Срок</ConditionTerm>
+            <ConditionValue>{formatTermRange(product.terms)}</ConditionValue>
           </Condition>
           <Condition>
-            <dt>Ставка</dt>
-            <dd>от {product.rate}% годовых</dd>
+            <ConditionTerm>Ставка</ConditionTerm>
+            <ConditionValue>от {product.rate}% годовых</ConditionValue>
           </Condition>
           <Condition>
-            <dt>Тип финансирования</dt>
-            <dd>Индивидуальный расчёт</dd>
+            <ConditionTerm>Тип финансирования</ConditionTerm>
+            <ConditionValue>Индивидуальный расчёт</ConditionValue>
           </Condition>
         </Conditions>
       </Controls>
       <Result>
-        <span>Особенности продукта</span>
+        <ResultLabel>Особенности продукта</ResultLabel>
         <ResultTitle>Платёж рассчитывается индивидуально</ResultTitle>
         <ResultDescription>{explanation}</ResultDescription>
         <Container>
