@@ -1,5 +1,6 @@
 import { LandingIcon } from "@shared/assets";
 import { ICON_SIZE } from "@shared/constants";
+import { Text } from "@shared/styles";
 
 import { Benefit, BenefitIcon, Benefits } from "./styles";
 
@@ -17,7 +18,7 @@ export function BenefitsSection() {
           <BenefitIcon>
             <LandingIcon name="check" size={ICON_SIZE.small} />
           </BenefitIcon>
-          <span>{benefit}</span>
+          <Text>{benefit}</Text>
         </Benefit>
       ))}
     </Benefits>

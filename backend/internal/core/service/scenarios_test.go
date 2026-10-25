@@ -10,6 +10,7 @@ import (
 	"github.com/munchedbox23/alfa-smart-credit/backend/internal/adapter/outbound/system"
 	"github.com/munchedbox23/alfa-smart-credit/backend/internal/core/domain"
 	"github.com/munchedbox23/alfa-smart-credit/backend/internal/core/service"
+	"github.com/munchedbox23/alfa-smart-credit/backend/internal/legal"
 	"github.com/munchedbox23/alfa-smart-credit/backend/internal/money"
 	"github.com/munchedbox23/alfa-smart-credit/backend/internal/seed"
 )
@@ -461,9 +462,104 @@ func TestNormalizePhone(t *testing.T) {
 	}
 }
 
+func privacyConsent(t *testing.T) *service.ConsentInput {
+	t.Helper()
+	doc, err := legal.Privacy()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return &service.ConsentInput{DocumentType: doc.Type, DocumentVersion: doc.Version}
+}
+
+func TestLoginRequiresConsentFromClients(t *testing.T) {
+	e := newEnv(t)
+	meta := service.ConsentMeta{IP: "203.0.113.7", UserAgent: "test-agent"}
+
+	cases := map[string]*service.ConsentInput{
+		"нет согласия":    nil,
+		"старая версия":   {DocumentType: legal.TypePrivacy, DocumentVersion: "0.1"},
+		"другой документ": {DocumentType: "terms", DocumentVersion: "1.0"},
+	}
+	for name, in := range cases {
+		_, err := e.svc.Login(e.ctx, "+79990000001", seed.DemoPassword, false, in, meta)
+		if de, ok := domain.AsError(err); !ok || de.Code != "consent_required" || de.Kind != domain.KindValidation {
+			t.Errorf("%s: err = %v", name, err)
+		}
+	}
+	// неверный пароль важнее согласия: проверяем реквизиты до всего остального
+	if _, err := e.svc.Login(e.ctx, "+79990000001", "wrong", false, nil, meta); err == nil || err.Error() == "" {
+		t.Fatal("wrong password accepted")
+	} else if de, _ := domain.AsError(err); de.Code != "invalid_credentials" {
+		t.Fatalf("code = %s", de.Code)
+	}
+	if list, _ := e.store.Repos().Consents.ListByUser(e.ctx, seed.UserMayak); len(list) != 0 {
+		t.Fatalf("согласие записано без подтверждения: %+v", list)
+	}
+
+	res, err := e.svc.Login(e.ctx, "+79990000001", seed.DemoPassword, false, privacyConsent(t), meta)
+	if err != nil {
+		t.Fatal(err)
+	}
+	list, _ := e.store.Repos().Consents.ListByUser(e.ctx, res.User.ID)
+	doc, _ := legal.Privacy()
+	if len(list) != 1 || list[0].DocumentVersion != doc.Version || list[0].IP != meta.IP || list[0].UserAgent != meta.UserAgent {
+		t.Fatalf("журнал согласий = %+v", list)
+	}
+	if !list[0].AcceptedAt.Equal(e.clock.T) {
+		t.Fatalf("время согласия = %v", list[0].AcceptedAt)
+	}
+}
+
+func TestRememberMeExtendsSession(t *testing.T) {
+	e := newEnv(t)
+	meta := service.ConsentMeta{}
+	short, err := e.svc.Login(e.ctx, "+79990000001", seed.DemoPassword, false, privacyConsent(t), meta)
+	if err != nil {
+		t.Fatal(err)
+	}
+	long, err := e.svc.Login(e.ctx, "+79990000001", seed.DemoPassword, true, privacyConsent(t), meta)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := short.ExpiresAt.Sub(e.clock.T); got != 12*time.Hour {
+		t.Errorf("обычная сессия = %v", got)
+	}
+	if got := long.ExpiresAt.Sub(e.clock.T); got != 30*24*time.Hour {
+		t.Errorf("сессия «запомнить меня» = %v", got)
+	}
+}
+
+func TestLogoutRevokesSession(t *testing.T) {
+	e := newEnv(t)
+	res, err := e.svc.Login(e.ctx, "+79990000001", seed.DemoPassword, false, privacyConsent(t), service.ConsentMeta{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := e.svc.Logout(e.ctx, res.Token); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.svc.Authenticate(e.ctx, res.Token); err == nil {
+		t.Fatal("токен работает после выхода")
+	}
+	if err := e.svc.Logout(e.ctx, res.Token); err != nil {
+		t.Fatalf("повторный выход должен быть безопасным: %v", err)
+	}
+}
+
+func TestLoginDoesNotRequireConsentFromManagers(t *testing.T) {
+	e := newEnv(t)
+	res, err := e.svc.Login(e.ctx, "+79990000101", seed.DemoPassword, false, nil, service.ConsentMeta{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if list, _ := e.store.Repos().Consents.ListByUser(e.ctx, res.User.ID); len(list) != 0 {
+		t.Fatalf("у сотрудника согласие не должно записываться: %+v", list)
+	}
+}
+
 func TestLoginAndDemoSession(t *testing.T) {
 	e := newEnv(t)
-	res, err := e.svc.Login(e.ctx, "8 999 000-00-01", seed.DemoPassword)
+	res, err := e.svc.Login(e.ctx, "8 999 000-00-01", seed.DemoPassword, false, privacyConsent(t), service.ConsentMeta{})
 	if err != nil || res.User.Company == nil || res.User.Company.Name != "ООО «Пекарня Маяк»" {
 		t.Fatalf("login = %+v %v", res, err)
 	}
@@ -471,7 +567,7 @@ func TestLoginAndDemoSession(t *testing.T) {
 	if err != nil || act.Role != domain.RoleEntrepreneur {
 		t.Fatalf("auth = %+v %v", act, err)
 	}
-	if _, err := e.svc.Login(e.ctx, "+79990000001", "wrong"); err == nil {
+	if _, err := e.svc.Login(e.ctx, "+79990000001", "wrong", false, nil, service.ConsentMeta{}); err == nil {
 		t.Fatal("wrong password accepted")
 	}
 	if _, err := e.svc.Authenticate(e.ctx, "garbage"); err == nil {

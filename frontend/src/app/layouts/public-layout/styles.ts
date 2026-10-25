@@ -21,6 +21,22 @@ export const Brand = styled(Button)`
   padding-inline: 0;
 `;
 
+export const LoginButton = styled(Button)`
+  flex: none;
+
+  @media (width <= 820px) {
+    margin-left: auto;
+  }
+
+  @media (width <= 520px) {
+    && {
+      min-height: 40px;
+      padding-inline: 16px;
+      font-size: 14px;
+    }
+  }
+`;
+
 export const BrandLetter = styled.span`
   display: inline-block;
   margin-right: 16px;
@@ -43,13 +59,13 @@ export const BrandName = styled.span`
   font-size: 24px;
   font-weight: 600;
   line-height: 1.15;
+`;
 
-  small {
-    margin-top: 3px;
-    color: var(--color-light-text-secondary);
-    font-size: 12px;
-    font-weight: 400;
-  }
+export const BrandCaption = styled.small`
+  margin-top: 3px;
+  color: var(--color-light-text-secondary);
+  font-size: 12px;
+  font-weight: 400;
 `;
 
 export const Navigation = styled.nav`
@@ -78,6 +94,13 @@ export const Content = styled.main`
 
 export const Footer = styled.footer`
   margin-top: 64px;
+`;
+
+export const FooterLinks = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
 `;
 
 export const FooterInner = styled.div`
@@ -132,10 +155,10 @@ export const Container = styled.div`
   @media (width <= 520px) {
     ${BrandName} {
       font-size: 15px;
+    }
 
-      small {
-        display: none;
-      }
+    ${BrandCaption} {
+      display: none;
     }
 
     ${Navigation} {

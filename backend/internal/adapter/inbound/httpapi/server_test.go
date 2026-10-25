@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -16,6 +17,7 @@ import (
 	"github.com/munchedbox23/alfa-smart-credit/backend/internal/adapter/outbound/memory"
 	"github.com/munchedbox23/alfa-smart-credit/backend/internal/adapter/outbound/system"
 	"github.com/munchedbox23/alfa-smart-credit/backend/internal/core/service"
+	"github.com/munchedbox23/alfa-smart-credit/backend/internal/legal"
 	"github.com/munchedbox23/alfa-smart-credit/backend/internal/seed"
 )
 
@@ -41,6 +43,12 @@ func newClient(t *testing.T) *client {
 
 func (c *client) do(method, path, token string, body any) (int, map[string]any) {
 	c.t.Helper()
+	resp, out := c.raw(method, path, token, body, nil)
+	return resp.StatusCode, out
+}
+
+func (c *client) raw(method, path, token string, body any, headers map[string]string, cookies ...*http.Cookie) (*http.Response, map[string]any) {
+	c.t.Helper()
 	var rd io.Reader
 	if body != nil {
 		b, _ := json.Marshal(body)
@@ -50,6 +58,12 @@ func (c *client) do(method, path, token string, body any) (int, map[string]any) 
 	if token != "" {
 		req.Header.Set("Authorization", "Bearer "+token)
 	}
+	for k, v := range headers {
+		req.Header.Set(k, v)
+	}
+	for _, ck := range cookies {
+		req.AddCookie(ck)
+	}
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		c.t.Fatal(err)
@@ -57,14 +71,20 @@ func (c *client) do(method, path, token string, body any) (int, map[string]any) 
 	defer resp.Body.Close()
 	var out map[string]any
 	_ = json.NewDecoder(resp.Body).Decode(&out)
-	return resp.StatusCode, out
+	return resp, out
 }
 
 func (c *client) login(phone string) string {
 	c.t.Helper()
-	code, out := c.do("POST", "/auth/login", "", map[string]any{"phone": phone, "password": seed.DemoPassword})
-	if code != 200 {
-		c.t.Fatalf("login %d %v", code, out)
+	doc, err := legal.Privacy()
+	if err != nil {
+		c.t.Fatal(err)
+	}
+	resp, out := c.raw("POST", "/auth/login", "", map[string]any{"phone": phone, "password": seed.DemoPassword,
+		"consent": map[string]any{"document_type": doc.Type, "document_version": doc.Version}},
+		map[string]string{httpapi.AuthModeHeader: "bearer"})
+	if resp.StatusCode != 200 {
+		c.t.Fatalf("login %d %v", resp.StatusCode, out)
 	}
 	return out["token"].(string)
 }
@@ -108,6 +128,104 @@ func TestCatalogETag(t *testing.T) {
 	}
 }
 
+func (c *client) loginCookie(phone string, remember bool, headers map[string]string) (*http.Response, *http.Cookie) {
+	c.t.Helper()
+	doc, err := legal.Privacy()
+	if err != nil {
+		c.t.Fatal(err)
+	}
+	resp, out := c.raw("POST", "/auth/login", "", map[string]any{"phone": phone, "password": seed.DemoPassword, "remember": remember,
+		"consent": map[string]any{"document_type": doc.Type, "document_version": doc.Version}}, headers)
+	if resp.StatusCode != 200 {
+		c.t.Fatalf("login %d %v", resp.StatusCode, out)
+	}
+	if _, has := out["token"]; has {
+		c.t.Fatalf("токен попал в тело ответа без X-Auth-Mode: bearer: %v", out)
+	}
+	for _, ck := range resp.Cookies() {
+		if ck.Name == httpapi.SessionCookieName {
+			return resp, ck
+		}
+	}
+	c.t.Fatal("кука сессии не выставлена")
+	return nil, nil
+}
+
+func TestSessionCookieAttributes(t *testing.T) {
+	c := newClient(t)
+
+	_, session := c.loginCookie("+79990000001", false, nil)
+	if !session.HttpOnly || session.SameSite != http.SameSiteLaxMode || session.Path != "/" || session.Secure {
+		t.Fatalf("кука = %+v", session)
+	}
+	if session.MaxAge != 0 || !session.Expires.IsZero() {
+		t.Fatalf("без «Запомнить меня» кука должна быть сессионной: %+v", session)
+	}
+
+	_, remembered := c.loginCookie("+79990000001", true, map[string]string{"X-Forwarded-Proto": "https"})
+	if remembered.MaxAge < 29*24*3600 || !remembered.Secure {
+		t.Fatalf("долгая кука за HTTPS = %+v", remembered)
+	}
+}
+
+func TestCookieAuthAndCSRF(t *testing.T) {
+	c := newClient(t)
+	_, session := c.loginCookie("+79990000001", false, nil)
+	host := strings.TrimPrefix(c.srv.URL, "http://")
+
+	if resp, out := c.raw("GET", "/me", "", nil, nil, session); resp.StatusCode != 200 || out["role"] != "ENTREPRENEUR" {
+		t.Fatalf("GET /me по куке: %d %v", resp.StatusCode, out)
+	}
+	body := map[string]any{"product_id": "credit_unsecured"}
+	for name, headers := range map[string]map[string]string{
+		"без Origin":    nil,
+		"чужой Origin":  {"Origin": "https://evil.example"},
+		"чужой Referer": {"Referer": "https://evil.example/page"},
+	} {
+		if resp, out := c.raw("POST", "/applications", "", body, headers, session); resp.StatusCode != 403 || out["code"] != "csrf_rejected" {
+			t.Errorf("%s: %d %v", name, resp.StatusCode, out)
+		}
+	}
+	if resp, out := c.raw("POST", "/applications", "", body, map[string]string{"Origin": "http://" + host}, session); resp.StatusCode == 403 {
+		t.Errorf("свой Origin отклонён: %v", out)
+	}
+	tok := c.login("+79990000001")
+	if resp, out := c.raw("POST", "/applications", tok, body, nil); resp.StatusCode == 403 {
+		t.Errorf("Bearer отклонён: %v", out)
+	}
+}
+
+func TestLogoutClearsCookieAndRevokesSession(t *testing.T) {
+	c := newClient(t)
+	_, session := c.loginCookie("+79990000001", false, nil)
+	host := strings.TrimPrefix(c.srv.URL, "http://")
+
+	resp, _ := c.raw("POST", "/auth/logout", "", nil, map[string]string{"Origin": "http://" + host}, session)
+	if resp.StatusCode != 204 {
+		t.Fatalf("logout = %d", resp.StatusCode)
+	}
+	var cleared *http.Cookie
+	for _, ck := range resp.Cookies() {
+		if ck.Name == httpapi.SessionCookieName {
+			cleared = ck
+		}
+	}
+	if cleared == nil || cleared.MaxAge >= 0 || cleared.Value != "" {
+		t.Fatalf("кука не очищена: %+v", cleared)
+	}
+	if resp, _ := c.raw("GET", "/me", "", nil, nil, session); resp.StatusCode != 401 {
+		t.Fatalf("старый токен работает после выхода: %d", resp.StatusCode)
+	}
+}
+
+func TestPrivacyDocument(t *testing.T) {
+	c := newClient(t)
+	code, out := c.do("GET", "/documents/privacy", "", nil)
+	if code != 200 || out["type"] != "privacy" || out["version"] == "" || len(out["sections"].([]any)) == 0 {
+		t.Fatalf("privacy %d %v", code, out)
+	}
+}
+
 func TestPublicEndpoints(t *testing.T) {
 	c := newClient(t)
 	code, out := c.do("GET", "/healthz", "", nil)
@@ -141,6 +259,7 @@ func TestErrorFormat(t *testing.T) {
 		{"GET", "/nope", nil, 404, "not_found"},
 		{"POST", "/auth/login", map[string]any{"phone": "+79990000001", "password": "bad"}, 401, "invalid_credentials"},
 		{"POST", "/auth/login", map[string]any{"unknown": 1}, 400, "bad_request"},
+		{"POST", "/auth/login", map[string]any{"phone": "+79990000001", "password": seed.DemoPassword}, 422, "consent_required"},
 	} {
 		code, out := c.do(tc.method, tc.path, "", tc.body)
 		if code != tc.status || out["code"] != tc.code {

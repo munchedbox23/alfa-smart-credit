@@ -4,12 +4,16 @@ import { PagesEnums } from "@shared/types";
 
 import { MainLayout, PublicLayout } from "../layouts";
 import { ROUTER_PATHS } from "./lib";
+import { RoleRoute } from "./ui/role-route";
 import { RootRouteErrorBoundary, RouteErrorBoundary } from "./ui/route-error-boundary";
 import { RouteLoading } from "./ui/route-loading";
 
 const homePath = ROUTER_PATHS[PagesEnums.MAIN];
 const entrepreneurCabinetPath = ROUTER_PATHS[PagesEnums.ENTREPRENEUR_CABINET];
 const bankCabinetPath = ROUTER_PATHS[PagesEnums.BANK_CABINET];
+const loginPath = ROUTER_PATHS[PagesEnums.LOGIN];
+const privacyPath = ROUTER_PATHS[PagesEnums.PRIVACY];
+const rolePaths = { ENTREPRENEUR: entrepreneurCabinetPath, MANAGER: bankCabinetPath } as const;
 
 export const appRoutes: RouteObject[] = [
   {
@@ -25,6 +29,7 @@ export const appRoutes: RouteObject[] = [
             homePath={homePath}
             cabinetPath={entrepreneurCabinetPath}
             bankPath={bankCabinetPath}
+            privacyPath={privacyPath}
           />
         ),
         children: [
@@ -43,6 +48,16 @@ export const appRoutes: RouteObject[] = [
                 },
               },
               {
+                id: "privacy",
+                path: privacyPath,
+                lazy: async () => {
+                  const { PrivacyPage } = await import(
+                    /* webpackChunkName: "privacy-page" */ "@pages/privacy"
+                  );
+                  return { element: <PrivacyPage /> };
+                },
+              },
+              {
                 id: "not-found",
                 path: ROUTER_PATHS[PagesEnums.NOT_FOUND],
                 lazy: async () => {
@@ -57,14 +72,29 @@ export const appRoutes: RouteObject[] = [
         ],
       },
       {
+        id: "login",
+        path: loginPath,
+        ErrorBoundary: RouteErrorBoundary,
+        lazy: async () => {
+          const { LoginPage } = await import(/* webpackChunkName: "login-page" */ "@pages/login");
+          return {
+            element: (
+              <LoginPage homePath={homePath} privacyPath={privacyPath} rolePaths={rolePaths} />
+            ),
+          };
+        },
+      },
+      {
         id: "entrepreneur-layout",
         path: entrepreneurCabinetPath,
         element: (
-          <MainLayout
-            title="Кабинет предпринимателя"
-            homePath={homePath}
-            navigation={[{ title: "Обзор", to: entrepreneurCabinetPath }]}
-          />
+          <RoleRoute allowedRoles={["ENTREPRENEUR"]} redirectTo={loginPath}>
+            <MainLayout
+              title="Кабинет предпринимателя"
+              homePath={homePath}
+              navigation={[{ title: "Обзор", to: entrepreneurCabinetPath }]}
+            />
+          </RoleRoute>
         ),
         children: [
           {
@@ -89,11 +119,13 @@ export const appRoutes: RouteObject[] = [
         id: "bank-layout",
         path: bankCabinetPath,
         element: (
-          <MainLayout
-            title="Кабинет сотрудника банка"
-            homePath={homePath}
-            navigation={[{ title: "Обзор", to: bankCabinetPath }]}
-          />
+          <RoleRoute allowedRoles={["MANAGER"]} redirectTo={loginPath}>
+            <MainLayout
+              title="Кабинет сотрудника банка"
+              homePath={homePath}
+              navigation={[{ title: "Обзор", to: bankCabinetPath }]}
+            />
+          </RoleRoute>
         ),
         children: [
           {

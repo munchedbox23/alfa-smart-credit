@@ -38,11 +38,6 @@ export const HeroTitle = styled(Typography.Title)`
   line-height: 1.16;
   letter-spacing: -0.045em;
 
-  em {
-    color: var(--color-light-text-negative);
-    font-style: normal;
-  }
-
   @media (width <= 1180px) {
     font-size: clamp(48px, 5.2vw, 60px);
   }
@@ -51,6 +46,11 @@ export const HeroTitle = styled(Typography.Title)`
     font-size: clamp(42px, 13vw, 56px);
     line-height: 1.02;
   }
+`;
+
+export const HeroAccent = styled.em`
+  color: var(--color-light-text-negative);
+  font-style: normal;
 `;
 
 export const HeroLead = styled.p`
@@ -149,22 +149,6 @@ export const HeroResult = styled.div`
   background: var(--color-light-base-bg-primary);
   box-shadow: 3px 6px 0 #eaddd8;
 
-  small {
-    display: block;
-    margin-bottom: 13px;
-    color: var(--color-light-text-secondary);
-    font-size: 12px;
-    line-height: 16px;
-  }
-
-  strong {
-    display: block;
-    font-size: 40px;
-    font-weight: 500;
-    line-height: 1.15;
-    letter-spacing: -0.035em;
-  }
-
   @media (width <= 1180px) {
     width: min(300px, calc(100% - 48px));
     bottom: 24px;
@@ -176,10 +160,26 @@ export const HeroResult = styled.div`
     left: 18px;
     width: calc(100% - 36px);
     padding: 18px;
+  }
+`;
 
-    strong {
-      font-size: 32px;
-    }
+export const HeroResultLabel = styled.small`
+  display: block;
+  margin-bottom: 13px;
+  color: var(--color-light-text-secondary);
+  font-size: 12px;
+  line-height: 16px;
+`;
+
+export const HeroResultValue = styled.strong`
+  display: block;
+  font-size: 40px;
+  font-weight: 500;
+  line-height: 1.15;
+  letter-spacing: -0.035em;
+
+  @media (width <= 520px) {
+    font-size: 32px;
   }
 `;
 

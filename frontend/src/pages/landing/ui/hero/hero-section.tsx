@@ -10,6 +10,7 @@ import { Caption } from "../styles";
 import {
   Eyebrow,
   Hero,
+  HeroAccent,
   HeroActions,
   HeroArt,
   HeroArtCaption,
@@ -18,6 +19,8 @@ import {
   HeroLead,
   HeroResult,
   HeroResultCaption,
+  HeroResultLabel,
+  HeroResultValue,
   HeroTitle,
 } from "./styles";
 
@@ -44,7 +47,7 @@ export function HeroSection(props: IProps) {
           <br />
           Ваши планы
           <br />
-          <em>Наше решение</em>
+          <HeroAccent>Наше решение</HeroAccent>
         </HeroTitle>
         <HeroLead>
           Подберите финансирование под свою задачу <br />
@@ -75,12 +78,12 @@ export function HeroSection(props: IProps) {
           <HeroCreditCardsIllustration />
         </HeroIllustration>
         <HeroResult>
-          <small>
+          <HeroResultLabel>
             {featuredProduct
               ? `${formatMoney(INITIAL_CALCULATOR_VALUES.amount, 0)} · ${INITIAL_CALCULATOR_VALUES.term} месяца · ставка от ${featuredProduct.rate}%`
               : "Загружаем условия продукта"}
-          </small>
-          <strong>{calculation ? formatMoney(calculation.payment) : "—"}</strong>
+          </HeroResultLabel>
+          <HeroResultValue>{calculation ? formatMoney(calculation.payment) : "—"}</HeroResultValue>
           <HeroResultCaption>
             Примерный ежемесячный платёж
             <br />

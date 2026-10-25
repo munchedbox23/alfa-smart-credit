@@ -70,30 +70,30 @@ export const TermField = styled.label`
   min-width: 0;
   flex-direction: column;
   gap: 8px;
+`;
 
-  > span {
-    color: var(--color-light-text-secondary);
-    font-size: 14px;
-    line-height: 20px;
-  }
+export const TermLabel = styled.span`
+  color: var(--color-light-text-secondary);
+  font-size: 14px;
+  line-height: 20px;
+`;
 
-  select {
-    width: 100%;
-    height: 56px;
-    padding: 0 16px;
-    border: 1px solid var(--color-light-neutral-translucent-300);
-    border-radius: 8px;
-    background: var(--color-light-base-bg-primary);
-    color: var(--color-light-text-primary);
-    cursor: pointer;
-    font: inherit;
-  }
+export const TermSelect = styled.select`
+  width: 100%;
+  height: 56px;
+  padding: 0 16px;
+  border: 1px solid var(--color-light-neutral-translucent-300);
+  border-radius: 8px;
+  background: var(--color-light-base-bg-primary);
+  color: var(--color-light-text-primary);
+  cursor: pointer;
+  font: inherit;
 
-  select:hover {
+  &:hover {
     border-color: var(--color-light-neutral-translucent-500);
   }
 
-  select:focus-visible {
+  &:focus-visible {
     border-color: var(--color-light-neutral-1300);
     outline: 2px solid var(--color-light-neutral-1300);
     outline-offset: 1px;
@@ -108,19 +108,19 @@ export const StaticField = styled.div`
   padding: 8px 16px;
   border-radius: 8px;
   background: var(--color-light-neutral-100);
+`;
 
-  span {
-    color: var(--color-light-text-secondary);
-    font-size: 12px;
-    line-height: 16px;
-  }
+export const StaticLabel = styled.span`
+  color: var(--color-light-text-secondary);
+  font-size: 12px;
+  line-height: 16px;
+`;
 
-  strong {
-    margin-top: 2px;
-    font-size: 18px;
-    font-weight: 500;
-    line-height: 24px;
-  }
+export const StaticValue = styled.strong`
+  margin-top: 2px;
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 24px;
 `;
 
 export const ProductDescription = styled.p`
@@ -142,22 +142,22 @@ export const Conditions = styled.dl`
   gap: 12px;
   margin: 8px 0 0;
 
-  dt {
-    color: var(--color-light-text-secondary);
-    font-size: 12px;
-    line-height: 16px;
-  }
-
-  dd {
-    margin: 5px 0 0;
-    font-size: 18px;
-    font-weight: 500;
-    line-height: 24px;
-  }
-
   @media (width <= 520px) {
     grid-template-columns: 1fr;
   }
+`;
+
+export const ConditionTerm = styled.dt`
+  color: var(--color-light-text-secondary);
+  font-size: 12px;
+  line-height: 16px;
+`;
+
+export const ConditionValue = styled.dd`
+  margin: 5px 0 0;
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 24px;
 `;
 
 export const Result = styled.div`
@@ -169,15 +169,15 @@ export const Result = styled.div`
   border-radius: 16px;
   background: #fff8f5;
 
-  > span {
-    color: var(--color-light-text-secondary);
-    font-size: 14px;
-    line-height: 20px;
-  }
-
   @media (width <= 520px) {
     padding: 22px;
   }
+`;
+
+export const ResultLabel = styled.span`
+  color: var(--color-light-text-secondary);
+  font-size: 14px;
+  line-height: 20px;
 `;
 
 export const Value = styled.strong`
@@ -220,15 +220,15 @@ export const DetailList = styled.div`
   margin-block: 24px;
   font-size: 16px;
   line-height: 20px;
+`;
 
-  span {
-    color: var(--color-light-text-secondary);
-  }
+export const DetailLabel = styled.span`
+  color: var(--color-light-text-secondary);
+`;
 
-  strong {
-    font-weight: 500;
-    text-align: right;
-  }
+export const DetailValue = styled.strong`
+  font-weight: 500;
+  text-align: right;
 `;
 
 export const Disclaimer = styled.p`

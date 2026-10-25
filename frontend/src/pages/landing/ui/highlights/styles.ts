@@ -54,22 +54,10 @@ export const HighlightContent = styled.div`
     letter-spacing: -0.025em;
   }
 
-  p {
-    margin: 12px 0 0;
-    font-size: 18px;
-    line-height: 1.6;
-  }
-
   a {
     margin-top: 4px;
     padding-inline: 0;
     color: var(--color-light-text-negative);
-  }
-
-  @media (width <= 1180px) {
-    p {
-      font-size: 16px;
-    }
   }
 
   @media (width <= 520px) {
@@ -78,8 +66,20 @@ export const HighlightContent = styled.div`
     h3 {
       font-size: 24px;
     }
+  }
+`;
 
-    p br {
+export const HighlightText = styled.p`
+  margin: 12px 0 0;
+  font-size: 18px;
+  line-height: 1.6;
+
+  @media (width <= 1180px) {
+    font-size: 16px;
+  }
+
+  @media (width <= 520px) {
+    br {
       display: none;
     }
   }

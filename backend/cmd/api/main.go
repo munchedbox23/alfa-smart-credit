@@ -82,7 +82,7 @@ func run() error {
 	svc := service.New(service.Deps{
 		Store: store, Clock: system.Clock{}, IDs: system.UUID{}, Hasher: hasher, Tokens: system.Tokens{},
 		Scorer: scorer, Assistant: assistant.Stub{},
-	}, service.Config{AssessmentMode: cfg.AssessmentMode, MaxAttempts: cfg.MaxAttempts, SessionTTL: cfg.SessionTTL})
+	}, service.Config{AssessmentMode: cfg.AssessmentMode, MaxAttempts: cfg.MaxAttempts, SessionTTL: cfg.SessionTTL, RememberTTL: cfg.RememberTTL})
 
 	if cfg.RunWorker {
 		w := &worker.Worker{Svc: svc, Interval: cfg.PollInterval, Log: log}

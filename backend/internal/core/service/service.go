@@ -16,6 +16,7 @@ type Config struct {
 	AssessmentMode string
 	MaxAttempts    int
 	SessionTTL     time.Duration
+	RememberTTL    time.Duration
 	StaleJobAfter  time.Duration
 	WorkerID       string
 
@@ -28,6 +29,9 @@ func (c Config) withDefaults() Config {
 	}
 	if c.MaxAttempts < 1 {
 		c.MaxAttempts = 2
+	}
+	if c.RememberTTL <= 0 {
+		c.RememberTTL = 30 * 24 * time.Hour
 	}
 	if c.SessionTTL <= 0 {
 		c.SessionTTL = 12 * time.Hour

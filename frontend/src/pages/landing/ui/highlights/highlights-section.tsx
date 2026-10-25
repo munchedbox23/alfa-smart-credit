@@ -10,7 +10,13 @@ import {
 import { BUTTON_SIZE, LANDING_SECTION_IDS } from "@shared/constants";
 
 import { Section } from "../styles";
-import { HighlightCard, HighlightContent, HighlightGrid, HighlightIllustration } from "./styles";
+import {
+  HighlightCard,
+  HighlightContent,
+  HighlightGrid,
+  HighlightIllustration,
+  HighlightText,
+} from "./styles";
 
 interface IProps {
   cabinetPath: string;
@@ -30,10 +36,10 @@ export function HighlightsSection(props: IProps) {
             <Typography.Title tag="h3" view="small" font="system" weight="medium">
               Данные бизнеса уже под рукой
             </Typography.Title>
-            <p>
+            <HighlightText>
               Реквизиты подставятся из профиля банка <br />
               Останется проверить их и описать задачу
-            </p>
+            </HighlightText>
           </HighlightContent>
         </HighlightCard>
         <HighlightCard $view="peach">
@@ -44,10 +50,10 @@ export function HighlightsSection(props: IProps) {
             <Typography.Title tag="h3" view="small" font="system" weight="medium">
               Поможем разобраться
             </Typography.Title>
-            <p>
+            <HighlightText>
               Войдите в кабинет: ассистент объяснит <br />
               условия и подскажет, как подать заявку
-            </p>
+            </HighlightText>
             <Button
               Component={Link}
               href={cabinetPath}

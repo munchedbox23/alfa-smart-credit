@@ -7,6 +7,7 @@ import {
 } from "@entities/credit-product";
 import { LandingIcon } from "@shared/assets";
 import { BUTTON_SIZE, LANDING_SECTION_IDS } from "@shared/constants";
+import { Text } from "@shared/styles";
 
 import type { IProductFamilyFilter } from "../../model";
 import {
@@ -58,7 +59,7 @@ export function ProductsSection(props: IProps) {
         <CatalogState role="status">Загружаем кредитные продукты…</CatalogState>
       ) : isError ? (
         <CatalogState role="alert">
-          <span>Не удалось загрузить кредитные продукты</span>
+          <Text>Не удалось загрузить кредитные продукты</Text>
           <Button view="secondary" size={BUTTON_SIZE.small} onClick={onRetry}>
             Попробовать снова
           </Button>

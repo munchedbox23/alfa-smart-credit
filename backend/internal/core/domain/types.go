@@ -390,3 +390,13 @@ type OperationRecord struct {
 	ResponseBody []byte
 	CreatedAt    time.Time
 }
+
+type Consent struct {
+	ID              string
+	UserID          string
+	DocumentType    string
+	DocumentVersion string
+	AcceptedAt      time.Time
+	IP              string
+	UserAgent       string
+}

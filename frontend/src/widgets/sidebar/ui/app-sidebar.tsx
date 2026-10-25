@@ -2,6 +2,7 @@ import { Button } from "@alfalab/core-components-button";
 import { Typography } from "@alfalab/core-components-typography";
 import { Link, NavLink } from "react-router-dom";
 
+import { useSession } from "@entities/session";
 import { BRAND_TEXT } from "@shared/constants";
 
 import { Container, Navigation, NavigationButton } from "./styles";
@@ -24,6 +25,7 @@ interface IProps {
 
 export function AppSidebar(props: IProps) {
   const { title, homePath, items } = props;
+  const { user, signOut } = useSession();
 
   return (
     <Container>
@@ -53,6 +55,16 @@ export function AppSidebar(props: IProps) {
       <Button Component={Link} href={homePath} view="text" size={BUTTON_SIZE.small}>
         На главную
       </Button>
+      {user && (
+        <>
+          <Typography.Text view="primary-small" color="secondary">
+            {user.fullName}
+          </Typography.Text>
+          <Button view="secondary" size={BUTTON_SIZE.small} onClick={signOut}>
+            Выйти
+          </Button>
+        </>
+      )}
     </Container>
   );
 }

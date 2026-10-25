@@ -18,6 +18,12 @@ type UserRepo interface {
 type SessionRepo interface {
 	Create(ctx context.Context, s domain.Session) error
 	ByTokenHash(ctx context.Context, hash string) (domain.Session, error)
+	DeleteByTokenHash(ctx context.Context, hash string) error
+}
+
+type ConsentRepo interface {
+	Create(ctx context.Context, c domain.Consent) error
+	ListByUser(ctx context.Context, userID string) ([]domain.Consent, error)
 }
 
 type CompanyRepo interface {
@@ -127,6 +133,7 @@ type OperationRepo interface {
 type Repos struct {
 	Users         UserRepo
 	Sessions      SessionRepo
+	Consents      ConsentRepo
 	Companies     CompanyRepo
 	Products      ProductRepo
 	Offers        OfferRepo

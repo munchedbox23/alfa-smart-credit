@@ -14,7 +14,7 @@ import { Container } from "@shared/styles";
 
 import { getProductIllustration } from "../lib";
 import type { ICreditProduct, ProductIllustration } from "../model";
-import { Card, Description, Facts, Illustration } from "./styles";
+import { Card, Description, FactLabel, FactValue, Facts, Illustration } from "./styles";
 
 const ILLUSTRATIONS: Record<ProductIllustration, () => ReactElement> = {
   growth: () => <ProductGrowthIllustration />,
@@ -46,16 +46,16 @@ export function CreditProductCard(props: IProps) {
       <Description>{product.description}</Description>
       <Facts>
         <Container>
-          <small>Сумма до</small>
-          <strong>{formatCompactMoney(product.maxAmount)}</strong>
+          <FactLabel>Сумма до</FactLabel>
+          <FactValue>{formatCompactMoney(product.maxAmount)}</FactValue>
         </Container>
         <Container>
-          <small>Срок до</small>
-          <strong>{maxTerm} мес.</strong>
+          <FactLabel>Срок до</FactLabel>
+          <FactValue>{maxTerm} мес.</FactValue>
         </Container>
         <Container>
-          <small>Ставка от</small>
-          <strong>{product.rate}%</strong>
+          <FactLabel>Ставка от</FactLabel>
+          <FactValue>{product.rate}%</FactValue>
         </Container>
       </Facts>
       {action}
