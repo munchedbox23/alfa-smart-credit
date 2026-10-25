@@ -57,6 +57,12 @@ export const Card = styled.li<{ $background: string }>`
   background: ${({ $background }) => $background};
 `;
 
+export const Chips = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+`;
+
 export const Name = styled.h3`
   margin-top: 21px;
   color: var(--cabinet-text);

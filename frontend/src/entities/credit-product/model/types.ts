@@ -42,10 +42,18 @@ export interface IRecommendation {
   amount: number;
   termMonths: number;
   monthlyPayment?: number;
+  /** Вероятность одобрения от ML-сервиса, 0–1. Нет, если подбор сделан правилами. */
+  approvalProbability?: number;
+  /** Вероятность не ниже порога витрины. */
+  eligible?: boolean;
 }
+
+export type RecommendationSource = "ml" | "rules";
 
 export interface IPersonalOffers {
   products: ICreditProduct[];
   task?: IFinancingTask;
   recommendations: IRecommendation[];
+  source: RecommendationSource;
+  approvalThreshold?: number;
 }

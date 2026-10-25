@@ -13,4 +13,5 @@ export type {
   ProductFamily,
   ProductIllustration,
   ProductRoute,
+  RecommendationSource,
 } from "./types";

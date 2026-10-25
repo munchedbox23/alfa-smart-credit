@@ -38,7 +38,7 @@ export function CabinetOffersPage() {
     );
   }
 
-  const { products, task, recommendations } = offers.data;
+  const { products, task, recommendations, source } = offers.data;
   const financials = user?.company?.financials;
   const cards =
     recommendations.length > 0
@@ -48,6 +48,8 @@ export function CabinetOffersPage() {
           reason: recommendation.reason,
           amount: recommendation.amount,
           termMonths: recommendation.termMonths,
+          approvalProbability: recommendation.approvalProbability,
+          eligible: recommendation.eligible,
         }))
       : products
           .filter((product) => product.personalLimit !== undefined)
@@ -99,7 +101,10 @@ export function CabinetOffersPage() {
         }
       />
       <Footer>
-        <Footnote>{OFFERS_COPY.footnote}</Footnote>
+        <Footnote>
+          {OFFERS_COPY.footnote}
+          {source === "ml" && ` ${OFFERS_COPY.mlFootnote}`}
+        </Footnote>
         <div>
           <ActionLink variant="link" to="/" state={{ sectionId: LANDING_SECTION_IDS.products }}>
             {OFFERS_COPY.catalog}

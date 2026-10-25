@@ -9,6 +9,7 @@ import (
 	"github.com/munchedbox23/alfa-smart-credit/backend/internal/adapter/outbound/memory"
 	"github.com/munchedbox23/alfa-smart-credit/backend/internal/adapter/outbound/system"
 	"github.com/munchedbox23/alfa-smart-credit/backend/internal/core/domain"
+	"github.com/munchedbox23/alfa-smart-credit/backend/internal/core/port"
 	"github.com/munchedbox23/alfa-smart-credit/backend/internal/core/service"
 	"github.com/munchedbox23/alfa-smart-credit/backend/internal/legal"
 	"github.com/munchedbox23/alfa-smart-credit/backend/internal/money"
@@ -669,4 +670,76 @@ func contains(list []string, s string) bool {
 		}
 	}
 	return false
+}
+
+type fakeRecommender struct {
+	resp port.RecommendResponse
+	err  error
+	got  port.RecommendRequest
+}
+
+func (f *fakeRecommender) Recommend(_ context.Context, req port.RecommendRequest) (port.RecommendResponse, error) {
+	f.got = req
+	return f.resp, f.err
+}
+
+func (e *env) withRecommender(r port.Recommender) *service.Service {
+	return service.New(service.Deps{Store: e.store, Clock: e.clock, IDs: system.UUID{}, Hasher: system.Bcrypt{Cost: 4},
+		Tokens: system.Tokens{}, Recommender: r}, service.Config{AssessmentMode: "RULES_ONLY", MaxAttempts: 2})
+}
+
+func TestPersonalOffersFromML(t *testing.T) {
+	e := newEnv(t)
+	fake := &fakeRecommender{resp: port.RecommendResponse{ModelID: "showcase-ranker-demo", ApprovalThreshold: 0.5,
+		Items: []port.RecommendedItem{
+			{ProductID: seed.ProdOverdraft, Rank: 1, ApprovalProbability: 0.91, Eligible: true, Badge: "Под задачу", Reason: "ok",
+				SuggestedAmount: 60_000_000, SuggestedTermMonths: 12},
+			{ProductID: seed.ProdCreditUnsecured, Rank: 2, ApprovalProbability: 0.97, Eligible: true, Badge: "Высокая вероятность",
+				Reason: "ok", SuggestedAmount: 900_000_000, SuggestedTermMonths: 24}, // выше личного лимита 5 млн
+			{ProductID: seed.ProdCreditUnsecured, Rank: 3, ApprovalProbability: 0.5, Eligible: true, SuggestedAmount: 100_000_000,
+				SuggestedTermMonths: 7}, // срок не из списка продукта
+			{ProductID: seed.ProdLineRevSecured, Rank: 4, ApprovalProbability: 0.3, Eligible: false, SuggestedAmount: 100_000_000,
+				SuggestedTermMonths: 12}, // у Маяка нет лимита по этому продукту
+		}}}
+	svc := e.withRecommender(fake)
+	view, err := svc.PersonalOffers(e.ctx, e.client(seed.UserMayak))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if view.Source != service.RecommendationSourceML || view.ModelID != "showcase-ranker-demo" || view.ApprovalThreshold == nil {
+		t.Fatalf("source = %+v", view)
+	}
+	if fake.got.CompanyID != seed.CompanyMayak || fake.got.Purpose != domain.PurposeWorkingCapital || len(fake.got.Candidates) != 5 {
+		t.Fatalf("request = %+v", fake.got)
+	}
+	if fake.got.Amount == nil || *fake.got.Amount != 120_000_000 || fake.got.TermMonths == nil || *fake.got.TermMonths != 24 {
+		t.Fatalf("need = %v %v", fake.got.Amount, fake.got.TermMonths)
+	}
+	if len(view.Recommendations) != 2 {
+		t.Fatalf("recommendations = %+v", view.Recommendations)
+	}
+	first, second := view.Recommendations[0], view.Recommendations[1]
+	if first.ProductID != seed.ProdOverdraft || first.Rank != 1 || first.ApprovalProbability == nil || *first.ApprovalProbability != 0.91 || first.Eligible == nil || !*first.Eligible {
+		t.Fatalf("first = %+v", first)
+	}
+	if second.ProductID != seed.ProdCreditUnsecured || second.Rank != 2 || second.SuggestedAmount != 500_000_000 {
+		t.Fatalf("second should be capped by personal limit: %+v", second)
+	}
+}
+
+func TestPersonalOffersFallsBackWhenMLFails(t *testing.T) {
+	e := newEnv(t)
+	svc := e.withRecommender(&fakeRecommender{err: errors.New("ML недоступен")})
+	view, err := svc.PersonalOffers(e.ctx, e.client(seed.UserMayak))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if view.Source != service.RecommendationSourceRules || len(view.Recommendations) != 3 || view.Recommendations[0].ApprovalProbability != nil {
+		t.Fatalf("fallback view = %+v", view)
+	}
+	empty := e.withRecommender(&fakeRecommender{resp: port.RecommendResponse{ModelID: "m"}})
+	view, err = empty.PersonalOffers(e.ctx, e.client(seed.UserMayak))
+	if err != nil || view.Source != service.RecommendationSourceRules || len(view.Recommendations) != 3 {
+		t.Fatalf("empty ML answer should fall back: %+v %v", view, err)
+	}
 }
