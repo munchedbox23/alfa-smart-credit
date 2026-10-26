@@ -15,13 +15,14 @@ export {
   PROCESSING_STAGE_COPY,
 } from "./constants";
 export {
+  describeNextStep,
   mapApplicationForm,
   mapCreditApplication,
   needsAttention,
   presentApplication,
   toApplicationFormDto,
 } from "./lib";
-export type { IListPresentation } from "./lib";
+export type { IListPresentation, INextStep, NextStepTone } from "./lib";
 export { applicationsQueryKey, useApplication, useApplications } from "./model";
 export type {
   ApplicationAction,

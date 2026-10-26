@@ -6,7 +6,7 @@ import { ActionLink, Chip } from "@shared/ui";
 import { FAMILY_BACKGROUNDS, OFFERS_COPY } from "../constants";
 import { Amount, Card, CardAction, Chips, Name, Reason, Terms } from "./styles";
 
-const PERCENT = 100;
+const HIGH_CHANCE = 0.7;
 
 interface IProps {
   product: ICreditProduct;
@@ -18,8 +18,8 @@ interface IProps {
   eligible?: boolean;
 }
 
-function formatApproval(probability: number) {
-  return `${OFFERS_COPY.approvalLabel} ~${Math.round(probability * PERCENT)}%`;
+function describeChance(probability: number) {
+  return probability >= HIGH_CHANCE ? OFFERS_COPY.chanceHigh : OFFERS_COPY.chanceFair;
 }
 
 export function OfferCard(props: IProps) {
@@ -32,7 +32,7 @@ export function OfferCard(props: IProps) {
         <Chip>{badge}</Chip>
         {showApproval && (
           <Chip tone={eligible === false ? "warning" : "success"}>
-            {eligible === false ? OFFERS_COPY.manualReview : formatApproval(approvalProbability)}
+            {eligible === false ? OFFERS_COPY.manualReview : describeChance(approvalProbability)}
           </Chip>
         )}
       </Chips>

@@ -5,6 +5,7 @@
 @import url("@alfalab/core-components-vars/typography-vars.css");
 @import url("@alfalab/core-components-vars/common.css");
 @import url("./cabinet.css");
+@import url("./bank.css");
 
 :root {
   --app-font-size: 1rem;

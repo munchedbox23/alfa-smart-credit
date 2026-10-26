@@ -1,9 +1,9 @@
 import { type RouteObject, createBrowserRouter } from "react-router-dom";
 
-import { CABINET_PATHS, CABINET_SEGMENTS } from "@shared/routes";
+import { BANK_PATHS, BANK_SEGMENTS, CABINET_PATHS, CABINET_SEGMENTS } from "@shared/routes";
 import { PagesEnums } from "@shared/types";
 
-import { CabinetLayout, MainLayout, PublicLayout } from "../layouts";
+import { BankLayout, CabinetLayout, PublicLayout } from "../layouts";
 import { ROUTER_PATHS } from "./lib";
 import { RoleRoute } from "./ui/role-route";
 import { RootRouteErrorBoundary, RouteErrorBoundary } from "./ui/route-error-boundary";
@@ -14,6 +14,7 @@ const entrepreneurCabinetPath = ROUTER_PATHS[PagesEnums.ENTREPRENEUR_CABINET];
 const bankCabinetPath = ROUTER_PATHS[PagesEnums.BANK_CABINET];
 const loginPath = ROUTER_PATHS[PagesEnums.LOGIN];
 const privacyPath = ROUTER_PATHS[PagesEnums.PRIVACY];
+const invitationPath = ROUTER_PATHS[PagesEnums.INVITATION];
 const CABINET_NAVIGATION_NOTE = "Все действия\nостаются в кабинете";
 const CABINET_NAVIGATION = [
   { title: "Обзор", to: CABINET_PATHS.overview, end: true },
@@ -23,6 +24,12 @@ const CABINET_NAVIGATION = [
   { title: "Компания и доступ", to: CABINET_PATHS.company },
   { title: "Ассистент", to: CABINET_PATHS.assistant },
   { title: "Помощь", to: CABINET_PATHS.help, muted: true },
+] as const;
+const BANK_NAVIGATION = [
+  { title: "Заявки", to: BANK_PATHS.queue, icon: "inbox", end: true },
+  { title: "Аналитика", to: BANK_PATHS.analytics, icon: "chart" },
+  { title: "Правила", to: BANK_PATHS.rules, icon: "scale" },
+  { title: "Продукты", to: BANK_PATHS.products, icon: "box" },
 ] as const;
 const rolePaths = { ENTREPRENEUR: entrepreneurCabinetPath, MANAGER: bankCabinetPath } as const;
 
@@ -91,6 +98,26 @@ export const appRoutes: RouteObject[] = [
           return {
             element: (
               <LoginPage homePath={homePath} privacyPath={privacyPath} rolePaths={rolePaths} />
+            ),
+          };
+        },
+      },
+      {
+        id: "invitation",
+        path: invitationPath,
+        ErrorBoundary: RouteErrorBoundary,
+        lazy: async () => {
+          const { InvitationPage } = await import(
+            /* webpackChunkName: "invitation-page" */ "@pages/invitation"
+          );
+          return {
+            element: (
+              <InvitationPage
+                homePath={homePath}
+                loginPath={loginPath}
+                privacyPath={privacyPath}
+                cabinetPath={entrepreneurCabinetPath}
+              />
             ),
           };
         },
@@ -212,11 +239,7 @@ export const appRoutes: RouteObject[] = [
         path: bankCabinetPath,
         element: (
           <RoleRoute allowedRoles={["MANAGER"]} redirectTo={loginPath}>
-            <MainLayout
-              title="Кабинет сотрудника банка"
-              homePath={homePath}
-              navigation={[{ title: "Обзор", to: bankCabinetPath }]}
-            />
+            <BankLayout homePath={bankCabinetPath} navigation={BANK_NAVIGATION} />
           </RoleRoute>
         ),
         children: [
@@ -225,13 +248,53 @@ export const appRoutes: RouteObject[] = [
             ErrorBoundary: RouteErrorBoundary,
             children: [
               {
-                id: "bank-cabinet",
+                id: "bank-queue",
                 index: true,
                 lazy: async () => {
-                  const { BankCabinetPage } = await import(
-                    /* webpackChunkName: "bank-cabinet-page" */ "@pages/bank-cabinet"
+                  const { BankQueuePage } = await import(
+                    /* webpackChunkName: "bank-queue-page" */ "@pages/bank-queue"
                   );
-                  return { Component: BankCabinetPage };
+                  return { Component: BankQueuePage };
+                },
+              },
+              {
+                id: "bank-application",
+                path: BANK_SEGMENTS.application,
+                lazy: async () => {
+                  const { BankApplicationPage } = await import(
+                    /* webpackChunkName: "bank-application-page" */ "@pages/bank-application"
+                  );
+                  return { Component: BankApplicationPage };
+                },
+              },
+              {
+                id: "bank-analytics",
+                path: BANK_SEGMENTS.analytics,
+                lazy: async () => {
+                  const { BankAnalyticsPage } = await import(
+                    /* webpackChunkName: "bank-analytics-page" */ "@pages/bank-analytics"
+                  );
+                  return { Component: BankAnalyticsPage };
+                },
+              },
+              {
+                id: "bank-rules",
+                path: BANK_SEGMENTS.rules,
+                lazy: async () => {
+                  const { BankRulesPage } = await import(
+                    /* webpackChunkName: "bank-rules-page" */ "@pages/bank-rules"
+                  );
+                  return { Component: BankRulesPage };
+                },
+              },
+              {
+                id: "bank-products",
+                path: BANK_SEGMENTS.products,
+                lazy: async () => {
+                  const { BankProductsPage } = await import(
+                    /* webpackChunkName: "bank-products-page" */ "@pages/bank-products"
+                  );
+                  return { Component: BankProductsPage };
                 },
               },
             ],

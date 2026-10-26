@@ -162,6 +162,7 @@ export const MilestoneCard = styled.div`
 
 export const Year = styled.span`
   color: var(--cabinet-accent);
+  white-space: nowrap;
   font-size: 27px;
   font-weight: 700;
   line-height: 33px;

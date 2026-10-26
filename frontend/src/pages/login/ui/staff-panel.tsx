@@ -21,7 +21,7 @@ import {
 export function StaffPanel() {
   return (
     <Panel $view="staff">
-      <Eyebrow>Рабочее место кредитного менеджера</Eyebrow>
+      <Eyebrow>Рабочее место сотрудника банка</Eyebrow>
       <Container>
         <PanelTitle>
           Заявки бизнеса

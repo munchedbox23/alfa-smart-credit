@@ -1,2 +1,9 @@
 export { getDemoProfiles } from "./get-demo-profiles";
-export type { IDemoProfileDto, IDemoProfilesResponseDto } from "./types";
+export { getDemoScenarios } from "./get-demo-scenarios";
+export type {
+  IDemoProfileDto,
+  IDemoProfilesResponseDto,
+  IDemoScenarioDto,
+  IDemoScenariosResponseDto,
+  IDemoStepDto,
+} from "./types";

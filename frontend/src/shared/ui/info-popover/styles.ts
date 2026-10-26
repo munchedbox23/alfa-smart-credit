@@ -29,12 +29,14 @@ export const Trigger = styled.button`
   }
 `;
 
-export const Panel = styled.div<{ $align: "start" | "end" }>`
+export const Panel = styled.div<{ $align: "start" | "end"; $wide: boolean }>`
   position: absolute;
   z-index: 10;
   top: calc(100% + 8px);
   ${({ $align }) => ($align === "end" ? "right: -8px;" : "left: -8px;")}
-  width: min(360px, calc(100vw - 32px));
+  width: ${({ $wide }) => ($wide ? "min(460px, calc(100vw - 32px))" : "min(360px, calc(100vw - 32px))")};
+  max-height: ${({ $wide }) => ($wide ? "min(70vh, 640px)" : "none")};
+  overflow-y: auto;
   padding: 16px;
   border: 1px solid var(--color-light-neutral-translucent-200);
   border-radius: 16px;

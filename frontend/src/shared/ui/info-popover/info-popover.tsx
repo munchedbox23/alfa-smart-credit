@@ -8,10 +8,11 @@ interface IProps {
   label: string;
   children: ReactNode;
   align?: "start" | "end";
+  wide?: boolean;
 }
 
 export function InfoPopover(props: IProps) {
-  const { label, children, align = "start" } = props;
+  const { label, children, align = "start", wide = false } = props;
   const [isOpen, setIsOpen] = useState(false);
   const wrapperRef = useRef<HTMLSpanElement>(null);
   const panelId = useId();
@@ -53,7 +54,7 @@ export function InfoPopover(props: IProps) {
         <UiIcon name="info" />
       </Trigger>
       {isOpen && (
-        <Panel id={panelId} role="dialog" aria-label={label} $align={align}>
+        <Panel id={panelId} role="dialog" aria-label={label} $align={align} $wide={wide}>
           {children}
         </Panel>
       )}

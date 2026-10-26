@@ -21,7 +21,6 @@ body {
   min-height: 100dvh;
 }
 
-/* Только для обычных ссылок в тексте: у кнопок и ссылок-компонентов свои цвета */
 a:not([class]) {
   color: var(--color-light-text-info);
   text-underline-offset: 0.15em;

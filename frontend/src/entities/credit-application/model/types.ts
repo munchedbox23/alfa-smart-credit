@@ -64,6 +64,8 @@ export interface IApprovedTerms {
   termMonths: number;
   annualRate: number;
   monthlyPayment?: number;
+  productId?: string;
+  productName?: string;
 }
 
 export interface IApplicationDecision {
@@ -93,6 +95,24 @@ export interface IHandOff {
   at: string;
 }
 
+export interface IScheduleRow {
+  number: number;
+  date: string;
+  payment: number;
+  principal: number;
+  interest: number;
+  balance: number;
+}
+
+export interface ISchedulePreview {
+  nextPaymentDate: string;
+  monthlyPayment: number;
+  totalPayment: number;
+  overpayment: number;
+  months: number;
+  rows: readonly IScheduleRow[];
+}
+
 export interface IDisbursement {
   status: DisbursementStatus;
   terms: IApprovedTerms;
@@ -101,6 +121,7 @@ export interface IDisbursement {
   acceptedAt?: string;
   signedAt?: string;
   disbursedAt?: string;
+  schedule?: ISchedulePreview;
 }
 
 export interface IFieldError {

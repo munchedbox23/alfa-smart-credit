@@ -130,3 +130,12 @@ export const CheckNative = styled.input`
   accent-color: var(--cabinet-accent);
   cursor: pointer;
 `;
+
+export const TextArea = styled.textarea`
+  ${controlStyles}
+  min-height: 112px;
+  padding: 14px 16px;
+  font-family: inherit;
+  line-height: 22px;
+  resize: vertical;
+`;

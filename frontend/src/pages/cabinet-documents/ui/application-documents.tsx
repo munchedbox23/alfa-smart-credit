@@ -1,5 +1,5 @@
 import { type IApplicationListItem, useApplication } from "@entities/credit-application";
-import { OfferDocuments } from "@features/offer-confirmation";
+import { GeneratedFiles } from "@features/application-files";
 import { formatMonths, formatRubles } from "@shared/lib";
 import { Chip } from "@shared/ui";
 
@@ -8,7 +8,6 @@ import { Group, GroupHead, GroupMeta, GroupTitle } from "./styles";
 
 interface IProps {
   item: IApplicationListItem;
-  companyName?: string;
 }
 
 function describeState(item: IApplicationListItem) {
@@ -22,7 +21,7 @@ function describeState(item: IApplicationListItem) {
 }
 
 export function ApplicationDocuments(props: IProps) {
-  const { item, companyName } = props;
+  const { item } = props;
   const { data: application } = useApplication(item.id);
   const state = describeState(item);
   const terms = application?.disbursement?.terms;
@@ -41,7 +40,7 @@ export function ApplicationDocuments(props: IProps) {
         </div>
         <Chip tone={state.tone}>{state.label}</Chip>
       </GroupHead>
-      {application && <OfferDocuments application={application} companyName={companyName} />}
+      {application && <GeneratedFiles applicationId={application.id} showNote={false} />}
     </Group>
   );
 }

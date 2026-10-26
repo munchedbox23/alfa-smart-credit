@@ -1,7 +1,7 @@
 import { type ReactNode, useEffect, useRef } from "react";
 
 import { ActionButton } from "../action";
-import { Footer, Modal, Panel, Title } from "./styles";
+import { Description, Footer, Heading, Modal, Panel, Title } from "./styles";
 
 interface IProps {
   open: boolean;
@@ -9,10 +9,22 @@ interface IProps {
   closeLabel?: string;
   onClose: () => void;
   children: ReactNode;
+  actions?: ReactNode;
+  description?: string;
+  size?: "md" | "lg";
 }
 
 export function Dialog(props: IProps) {
-  const { open, title, closeLabel = "Закрыть", onClose, children } = props;
+  const {
+    open,
+    title,
+    closeLabel = "Закрыть",
+    onClose,
+    children,
+    actions,
+    description,
+    size = "md",
+  } = props;
   const ref = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
@@ -31,6 +43,7 @@ export function Dialog(props: IProps) {
   return (
     <Modal
       ref={ref}
+      $size={size}
       aria-label={title}
       onClose={onClose}
       onClick={(event) => {
@@ -40,12 +53,17 @@ export function Dialog(props: IProps) {
       }}
     >
       <Panel>
-        <Title>{title}</Title>
+        <Heading>
+          <Title>{title}</Title>
+          {description && <Description>{description}</Description>}
+        </Heading>
         {children}
         <Footer>
-          <ActionButton variant="secondary" onClick={onClose}>
-            {closeLabel}
-          </ActionButton>
+          {actions ?? (
+            <ActionButton variant="secondary" onClick={onClose}>
+              {closeLabel}
+            </ActionButton>
+          )}
         </Footer>
       </Panel>
     </Modal>

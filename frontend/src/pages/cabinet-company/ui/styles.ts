@@ -22,3 +22,14 @@ export const Stack = styled.div`
   gap: 24px;
   min-width: 0;
 `;
+
+export const Halves = styled.div`
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--cabinet-column-gap);
+  align-items: start;
+
+  @media (width <= 1100px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+`;

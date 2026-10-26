@@ -1,1 +1,1 @@
-export { mapDemoProfile } from "./map-demo-profile";
+export { mapDemoProfile, mapDemoScenario } from "./map-demo-profile";

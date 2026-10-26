@@ -1,9 +1,11 @@
 import { AccessCard, CompanyDetails, FinancialPicture, useSession } from "@entities/session";
+import { AccountSecurity, SecurityJournal } from "@features/account-security";
+import { TeamManagement } from "@features/team-management";
 import { CABINET_PATHS } from "@shared/routes";
 import { ActionLink, PageHeading } from "@shared/ui";
 
 import { COMPANY_PAGE_COPY } from "../constants";
-import { Columns, Page, Stack } from "./styles";
+import { Columns, Halves, Page, Stack } from "./styles";
 
 const FINANCE_QUESTION = "?ask=finance";
 
@@ -40,6 +42,11 @@ export function CabinetCompanyPage() {
         </Stack>
         <AccessCard user={user} />
       </Columns>
+      <TeamManagement />
+      <Halves>
+        <AccountSecurity />
+        {user.canSign && <SecurityJournal />}
+      </Halves>
     </Page>
   );
 }

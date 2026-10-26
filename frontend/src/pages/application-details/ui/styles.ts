@@ -459,3 +459,138 @@ export const SideNote = styled.p`
   font-size: 12px;
   line-height: 20px;
 `;
+
+export const NoRight = styled(Surface)`
+  padding: 24px;
+  color: var(--cabinet-muted);
+  font-size: 15px;
+  line-height: 24px;
+`;
+
+export const Stacked = styled.div`
+  display: grid;
+  gap: 32px;
+  min-width: 0;
+`;
+
+export const DocumentsCard = styled(Surface)`
+  display: grid;
+  align-content: start;
+  gap: 16px;
+  padding: 24px;
+
+  @media (width <= 767px) {
+    padding: 20px 16px;
+  }
+`;
+
+export const DocumentsTitle = styled.h2`
+  color: var(--cabinet-text);
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 24px;
+`;
+
+export const PaymentCard = styled(Surface)`
+  display: grid;
+  gap: 20px;
+  padding: 24px;
+
+  @media (width <= 767px) {
+    padding: 20px 16px;
+  }
+`;
+
+export const PaymentHead = styled.div`
+  display: grid;
+  gap: 4px;
+`;
+
+export const PaymentLabel = styled.p`
+  color: var(--cabinet-muted);
+  font-size: 13px;
+  line-height: 16px;
+`;
+
+export const PaymentAmount = styled.p`
+  color: var(--cabinet-text);
+  font-size: 34px;
+  font-weight: 700;
+  line-height: 40px;
+  font-variant-numeric: tabular-nums;
+`;
+
+export const ScheduleWrap = styled.div`
+  overflow-x: auto;
+`;
+
+export const ScheduleTable = styled.table`
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  line-height: 18px;
+  font-variant-numeric: tabular-nums;
+
+  th {
+    padding: 0 12px 8px 0;
+    color: var(--cabinet-muted);
+    font-size: 12px;
+    font-weight: 400;
+    text-align: left;
+    white-space: nowrap;
+  }
+
+  td {
+    padding: 10px 12px 10px 0;
+    border-top: 1px solid var(--cabinet-line, rgb(0 0 0 / 8%));
+    color: var(--cabinet-text);
+    white-space: nowrap;
+  }
+`;
+
+const NEXT_STEP_TONES = {
+  wait: "var(--cabinet-tone-lilac)",
+  action: "var(--cabinet-tone-peach)",
+  done: "var(--cabinet-tone-mint)",
+  stop: "var(--cabinet-tone-sand)",
+} as const;
+
+export const NextStep = styled.section<{ $tone: keyof typeof NEXT_STEP_TONES }>`
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: 20px 28px;
+  padding: 20px 24px;
+  border-radius: var(--cabinet-radius-card);
+  background: ${({ $tone }) => NEXT_STEP_TONES[$tone]};
+
+  @media (width <= 1100px) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  @media (width <= 767px) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+    padding: 18px 16px;
+  }
+`;
+
+export const NextStepItem = styled.div`
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  min-width: 0;
+`;
+
+export const NextStepLabel = styled.p`
+  color: var(--cabinet-muted);
+  font-size: 11px;
+  line-height: 14px;
+  text-transform: uppercase;
+`;
+
+export const NextStepText = styled.p<{ $strong?: boolean }>`
+  color: var(--cabinet-text);
+  font-size: ${({ $strong }) => ($strong ? "16px" : "14px")};
+  font-weight: ${({ $strong }) => ($strong ? 700 : 400)};
+  line-height: ${({ $strong }) => ($strong ? "20px" : "19px")};
+`;

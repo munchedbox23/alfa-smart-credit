@@ -55,6 +55,26 @@ export interface IApprovedTermsDto {
   term_months: number;
   annual_rate: number;
   monthly_payment?: string;
+  product_id?: string;
+  product_name?: string;
+}
+
+export interface IScheduleRowDto {
+  number: number;
+  date: string;
+  payment: string;
+  principal: string;
+  interest: string;
+  balance: string;
+}
+
+export interface IScheduleDto {
+  next_payment_date: string;
+  monthly_payment: string;
+  total_payment: string;
+  overpayment: string;
+  months: number;
+  rows: IScheduleRowDto[];
 }
 
 interface IPersonRefDto {
@@ -101,5 +121,6 @@ export interface ICreditApplicationDto {
     accepted_at?: string;
     signed_at?: string;
     disbursed_at?: string;
+    schedule?: IScheduleDto;
   };
 }

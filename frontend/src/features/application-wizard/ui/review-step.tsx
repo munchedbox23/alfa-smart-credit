@@ -38,6 +38,7 @@ interface IProps {
   form: IApplicationForm;
   failure?: string;
   isSubmitting: boolean;
+  canSubmit: boolean;
   onBack: () => void;
   onSubmit: () => void;
 }
@@ -58,7 +59,7 @@ function describeRequest(form: IApplicationForm) {
 }
 
 export function ReviewStep(props: IProps) {
-  const { user, product, form, failure, isSubmitting, onBack, onSubmit } = props;
+  const { user, product, form, failure, isSubmitting, canSubmit, onBack, onSubmit } = props;
   const [confirmed, setConfirmed] = useState(false);
   const { review } = WIZARD_COPY;
   const period = user.company?.financials?.period;
@@ -127,11 +128,17 @@ export function ReviewStep(props: IProps) {
               </ActionButton>
             </ActionSlot>
             <ActionSlot $width={SUBMIT_WIDTH}>
-              <ActionButton block disabled={!confirmed} loading={isSubmitting} onClick={onSubmit}>
-                {review.submit}
+              <ActionButton
+                block
+                disabled={canSubmit && !confirmed}
+                loading={isSubmitting}
+                onClick={onSubmit}
+              >
+                {canSubmit ? review.submit : review.saveForSubmitter}
               </ActionButton>
             </ActionSlot>
           </Actions>
+          {!canSubmit && <Footnote>{review.noSubmitRight}</Footnote>}
           {payment !== undefined && (
             <Footnote>
               {review.paymentNote} {formatMoney(payment)}/мес. {review.paymentDisclaimer}

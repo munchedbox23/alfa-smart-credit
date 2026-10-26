@@ -1,2 +1,3 @@
 export { useDemoProfiles } from "./demo-profiles.query";
-export type { IDemoProfile } from "./types";
+export { useDemoScenarios } from "./demo-scenarios.query";
+export type { IDemoProfile, IDemoScenario, IDemoStep } from "./types";

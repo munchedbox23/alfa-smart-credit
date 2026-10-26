@@ -248,3 +248,31 @@ export const TableRow = styled.div<{ $highlight?: boolean; $head?: boolean }>`
     font-size: 13px;
   }
 `;
+
+export const WhyBox = styled.section`
+  display: grid;
+  gap: 8px;
+  padding: 16px 18px;
+  border-radius: 16px;
+  background: var(--cabinet-tone-lilac);
+`;
+
+export const WhyTitle = styled.h3`
+  color: var(--cabinet-ink);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 18px;
+`;
+
+export const WhyText = styled.p`
+  color: var(--cabinet-ink);
+  font-size: 14px;
+  line-height: 22px;
+  white-space: pre-line;
+`;
+
+export const WhySource = styled.p`
+  color: var(--cabinet-muted);
+  font-size: 12px;
+  line-height: 16px;
+`;

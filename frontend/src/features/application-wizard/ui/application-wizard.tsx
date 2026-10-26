@@ -69,8 +69,9 @@ export function ApplicationWizard(props: IProps) {
         form={wizard.form}
         failure={wizard.failure}
         isSubmitting={wizard.isSubmitting}
+        canSubmit={user.canSubmit}
         onBack={() => onStepChange(0)}
-        onSubmit={() => void submit()}
+        onSubmit={() => void (user.canSubmit ? submit() : saveAndExit())}
       />
     );
   }

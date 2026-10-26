@@ -73,6 +73,8 @@ function mapTerms(dto: IApprovedTermsDto): IApprovedTerms {
     termMonths: dto.term_months,
     annualRate: dto.annual_rate,
     monthlyPayment: toRubles(dto.monthly_payment),
+    productId: dto.product_id,
+    productName: dto.product_name,
   };
 }
 
@@ -150,6 +152,21 @@ export function mapCreditApplication(dto: ICreditApplicationDto): ICreditApplica
       acceptedAt: disbursement.accepted_at,
       signedAt: disbursement.signed_at,
       disbursedAt: disbursement.disbursed_at,
+      schedule: disbursement.schedule && {
+        nextPaymentDate: disbursement.schedule.next_payment_date,
+        monthlyPayment: kopecksToRubles(disbursement.schedule.monthly_payment),
+        totalPayment: kopecksToRubles(disbursement.schedule.total_payment),
+        overpayment: kopecksToRubles(disbursement.schedule.overpayment),
+        months: disbursement.schedule.months,
+        rows: disbursement.schedule.rows.map((row) => ({
+          number: row.number,
+          date: row.date,
+          payment: kopecksToRubles(row.payment),
+          principal: kopecksToRubles(row.principal),
+          interest: kopecksToRubles(row.interest),
+          balance: kopecksToRubles(row.balance),
+        })),
+      },
     },
   };
 }

@@ -6,7 +6,7 @@ export const Container = styled.div<{ $fullPage: boolean }>`
   align-items: center;
   justify-content: center;
   gap: var(--gap-12);
-  min-height: ${({ $fullPage }) => ($fullPage ? "100dvh" : "96px")};
+  min-height: ${({ $fullPage }) => ($fullPage ? "100dvh" : "60dvh")};
   padding: var(--gap-24);
   text-align: center;
 `;

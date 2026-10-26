@@ -50,6 +50,17 @@ export function ApplicationWizardPage() {
     return null;
   }
 
+  if (!user.canPrepare) {
+    return (
+      <Fallback>
+        <p>{WIZARD_PAGE_COPY.noPrepareRight}</p>
+        <ActionLink to={CABINET_PATHS.applications} variant="secondary">
+          {WIZARD_PAGE_COPY.toApplications}
+        </ActionLink>
+      </Fallback>
+    );
+  }
+
   if (offers.isPending || (applicationId && draft.isPending)) {
     return <PageLoader label={WIZARD_PAGE_COPY.loading} />;
   }

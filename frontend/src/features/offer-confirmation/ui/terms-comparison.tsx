@@ -2,8 +2,17 @@ import type { ICreditApplication } from "@entities/credit-application";
 import { calculateCredit } from "@entities/credit-product";
 import { formatMoney, formatMonths, formatRubles } from "@shared/lib";
 
-import { COMPARISON_COPY } from "../constants";
-import { ComparisonBox, ComparisonTitle, Table, TableRow } from "./styles";
+import { COMPARISON_COPY, WHY_CHANGED_COPY } from "../constants";
+import {
+  ComparisonBox,
+  ComparisonTitle,
+  Table,
+  TableRow,
+  WhyBox,
+  WhySource,
+  WhyText,
+  WhyTitle,
+} from "./styles";
 
 interface IProps {
   application: ICreditApplication;
@@ -24,6 +33,16 @@ export function TermsComparison(props: IProps) {
       : undefined;
 
   const rows = [
+    ...(offer.productName
+      ? [
+          {
+            label: COMPARISON_COPY.product,
+            requested: application.product.name,
+            offered: offer.productName,
+            differs: true,
+          },
+        ]
+      : []),
     {
       label: COMPARISON_COPY.amount,
       requested: form.requestedAmount === undefined ? "—" : formatRubles(form.requestedAmount),
@@ -57,7 +76,7 @@ export function TermsComparison(props: IProps) {
 
   return (
     <ComparisonBox>
-      <ComparisonTitle>{application.product.name}</ComparisonTitle>
+      <ComparisonTitle>{offer.productName ?? application.product.name}</ComparisonTitle>
       <Table role="table" aria-label={COMPARISON_COPY.caption}>
         <TableRow $head role="row">
           <span />
@@ -72,6 +91,15 @@ export function TermsComparison(props: IProps) {
           </TableRow>
         ))}
       </Table>
+      {rows.some((row) => row.differs) && application.decision?.clientExplanation && (
+        <WhyBox>
+          <WhyTitle>{WHY_CHANGED_COPY.title}</WhyTitle>
+          <WhyText>{application.decision.clientExplanation}</WhyText>
+          <WhySource>
+            {WHY_CHANGED_COPY.source}. {WHY_CHANGED_COPY.asked}
+          </WhySource>
+        </WhyBox>
+      )}
     </ComparisonBox>
   );
 }

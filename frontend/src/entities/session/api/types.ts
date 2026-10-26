@@ -27,7 +27,14 @@ export interface IUserDto {
   full_name: string;
   position: string;
   phone: string;
-  permissions: { can_sign: boolean };
+  permissions: {
+    can_prepare: boolean;
+    can_submit: boolean;
+    can_accept: boolean;
+    can_sign: boolean;
+    can_decide: boolean;
+    can_manage_policy: boolean;
+  };
   company?: ICompanyDto;
 }
 

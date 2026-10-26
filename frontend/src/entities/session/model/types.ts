@@ -26,7 +26,11 @@ export interface ISessionUser {
   fullName: string;
   position: string;
   phone: string;
+  canPrepare: boolean;
+  canSubmit: boolean;
   canSign: boolean;
+  canDecide: boolean;
+  canManagePolicy: boolean;
   companyName?: string;
   company?: ISessionCompany;
 }

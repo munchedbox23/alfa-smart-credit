@@ -40,7 +40,11 @@ export function mapUser(dto: IUserDto): ISessionUser {
     fullName,
     position,
     phone,
-    canSign: permissions.can_sign,
+    canPrepare: permissions.can_prepare,
+    canSubmit: permissions.can_submit,
+    canSign: permissions.can_accept && permissions.can_sign,
+    canDecide: permissions.can_decide,
+    canManagePolicy: permissions.can_manage_policy,
     companyName: company?.name,
     company: company && mapCompany(company),
   };
