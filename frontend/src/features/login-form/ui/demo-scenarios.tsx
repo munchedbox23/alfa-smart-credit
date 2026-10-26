@@ -1,82 +1,77 @@
-import { type IDemoScenario, type IDemoStep, useDemoScenarios } from "@entities/demo-profile";
+import { useState } from "react";
+
+import { type IDemoStep, useDemoScenarios } from "@entities/demo-profile";
 import type { UserRole } from "@shared/types";
 
-import {
-  ScenarioCard,
-  ScenarioHead,
-  ScenarioMinutes,
-  ScenarioOutcome,
-  ScenarioStep,
-  ScenarioStepAction,
-  ScenarioStepButton,
-  ScenarioStepLabel,
-  ScenarioSteps,
-  ScenarioTitle,
-} from "./styles";
+import { Badge, BadgeRow, ScenarioNote, Scenarios, ScenariosLabel } from "./styles";
 
 interface IProps {
   role: UserRole;
   onPick: (step: IDemoStep) => void;
 }
 
-function StepWho(props: { step: IDemoStep }) {
-  const { step } = props;
-
-  return (
-    <>
-      {step.name}
-      {step.companyName ? ` · ${step.companyName}` : " · сотрудник банка"}
-    </>
-  );
-}
-
-function Scenario(props: IProps & { scenario: IDemoScenario }) {
-  const { scenario, role, onPick } = props;
-
-  return (
-    <ScenarioCard>
-      <ScenarioHead>
-        <ScenarioTitle>{scenario.title}</ScenarioTitle>
-        <ScenarioMinutes>≈ {scenario.minutes} мин</ScenarioMinutes>
-      </ScenarioHead>
-      <ScenarioOutcome>{scenario.outcome}</ScenarioOutcome>
-      <ScenarioSteps>
-        {scenario.steps.map((step, index) => (
-          <ScenarioStep key={`${step.userId}-${step.action}`}>
-            {!step.userId ? (
-              <ScenarioStepLabel>
-                {index + 1}. {step.name}
-              </ScenarioStepLabel>
-            ) : step.role === role ? (
-              <ScenarioStepButton type="button" onClick={() => onPick(step)}>
-                {index + 1}. <StepWho step={step} />
-              </ScenarioStepButton>
-            ) : (
-              <ScenarioStepButton type="button" disabled>
-                {index + 1}. <StepWho step={step} />
-                {role === "ENTREPRENEUR" ? " — вход на странице сотрудников" : " — вход клиента"}
-              </ScenarioStepButton>
-            )}
-            <ScenarioStepAction>{step.action}</ScenarioStepAction>
-          </ScenarioStep>
-        ))}
-      </ScenarioSteps>
-    </ScenarioCard>
-  );
-}
-
 export function DemoScenarios(props: IProps) {
-  const { data: scenarios = [] } = useDemoScenarios();
+  const { role, onPick } = props;
+  const { data: all = [] } = useDemoScenarios();
+  const [scenarioId, setScenarioId] = useState<string | null>(null);
+  const [stepIndex, setStepIndex] = useState<number | null>(null);
+  const scenarios = all.filter((item) =>
+    item.steps.some((step) => step.userId && step.role === role),
+  );
+  const scenario = scenarios.find((item) => item.id === scenarioId);
+  const steps = (scenario?.steps ?? [])
+    .map((step, index) => ({ step, index }))
+    .filter(({ step }) => (step.userId ? step.role === role : role === "MANAGER"));
+  const current = steps.find(({ index }) => index === stepIndex)?.step;
 
   if (scenarios.length === 0) {
     return null;
   }
 
+  const pick = (index: number, step: IDemoStep) => {
+    setStepIndex(index);
+    if (step.userId) {
+      onPick(step);
+    }
+  };
+
   return (
-    <>
-      {scenarios.map((scenario) => (
-        <Scenario key={scenario.id} scenario={scenario} role={props.role} onPick={props.onPick} />
-      ))}
-    </>
+    <Scenarios>
+      <ScenariosLabel>Сценарии для проверки</ScenariosLabel>
+      <BadgeRow>
+        {scenarios.map((item) => (
+          <Badge
+            key={item.id}
+            type="button"
+            $active={item.id === scenarioId}
+            aria-pressed={item.id === scenarioId}
+            onClick={() => {
+              setScenarioId(item.id === scenarioId ? null : item.id);
+              setStepIndex(null);
+            }}
+          >
+            {item.title} · {item.minutes} мин
+          </Badge>
+        ))}
+      </BadgeRow>
+      {scenario && (
+        <>
+          <ScenarioNote>{scenario.outcome}</ScenarioNote>
+          <BadgeRow aria-label="Шаги сценария">
+            {steps.map(({ step, index }) => (
+              <Badge
+                key={`${scenario.id}-${index}`}
+                type="button"
+                $active={index === stepIndex}
+                onClick={() => pick(index, step)}
+              >
+                {index + 1}. {step.name}
+              </Badge>
+            ))}
+          </BadgeRow>
+          {current && <ScenarioNote>{current.action}</ScenarioNote>}
+        </>
+      )}
+    </Scenarios>
   );
 }

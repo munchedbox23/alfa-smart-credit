@@ -2,16 +2,7 @@ import { DEMO_PASSWORD, type IDemoProfile, useDemoProfiles } from "@entities/dem
 import type { UserRole } from "@shared/types";
 import { InfoPopover } from "@shared/ui";
 
-import { DemoScenarios } from "./demo-scenarios";
-import {
-  DemoItem,
-  DemoItemHint,
-  DemoList,
-  DemoListItem,
-  DemoNote,
-  DemoSectionTitle,
-  DemoTitle,
-} from "./styles";
+import { DemoItem, DemoItemHint, DemoList, DemoListItem, DemoNote, DemoTitle } from "./styles";
 
 interface IProps {
   role: UserRole;
@@ -24,11 +15,8 @@ export function DemoAccountsHint(props: IProps) {
   const roleProfiles = profiles.filter((profile) => profile.role === role);
 
   return (
-    <InfoPopover label="Тестовые учётные записи" align="end" wide>
-      <DemoTitle>Сценарии для проверки</DemoTitle>
-      <DemoNote>Каждый проходится за несколько минут. Нажмите на шаг, чтобы войти.</DemoNote>
-      <DemoScenarios role={role} onPick={onPick} />
-      <DemoSectionTitle>Тестовые учётные записи</DemoSectionTitle>
+    <InfoPopover label="Тестовые учётные записи" align="end">
+      <DemoTitle>Тестовые учётные записи</DemoTitle>
       <DemoNote>Нажмите на запись, чтобы подставить логин и пароль.</DemoNote>
       {isPending && <DemoNote>Загружаем список…</DemoNote>}
       {isError && <DemoNote>Не удалось загрузить список. Пароль демо: {DEMO_PASSWORD}</DemoNote>}

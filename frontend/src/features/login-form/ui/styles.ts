@@ -182,93 +182,53 @@ export const DemoNote = styled.p`
   line-height: 18px;
 `;
 
-export const ScenarioCard = styled.section`
-  display: flex;
-  margin-top: 12px;
-  padding: 12px;
-  border-radius: 12px;
-  background: var(--color-light-neutral-100);
-  flex-direction: column;
+export const Scenarios = styled.div`
+  display: grid;
   gap: 8px;
+  margin-top: 4px;
 `;
 
-export const ScenarioHead = styled.div`
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-`;
-
-export const ScenarioTitle = styled.h3`
-  margin: 0;
-  font-size: 15px;
-  font-weight: 700;
-  line-height: 20px;
-`;
-
-export const ScenarioMinutes = styled.span`
-  color: var(--color-light-text-secondary);
-  font-size: 12px;
-  white-space: nowrap;
-`;
-
-export const ScenarioOutcome = styled.p`
+export const ScenariosLabel = styled.p`
   margin: 0;
   color: var(--color-light-text-secondary);
   font-size: 13px;
   line-height: 18px;
 `;
 
-export const ScenarioSteps = styled.ol`
+export const BadgeRow = styled.div`
   display: flex;
-  margin: 0;
-  padding: 0;
-  flex-direction: column;
-  gap: 8px;
-  list-style: none;
+  flex-wrap: wrap;
+  gap: 6px;
 `;
 
-export const ScenarioStep = styled.li`
-  display: flex;
-  margin: 0;
-  flex-direction: column;
-  gap: 2px;
-`;
-
-export const ScenarioStepButton = styled.button`
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--color-light-text-primary);
+export const Badge = styled.button<{ $active?: boolean }>`
+  padding: 4px 10px;
+  border: 1px solid
+    ${({ $active }) =>
+      $active ? "var(--color-light-neutral-1300)" : "var(--color-light-neutral-translucent-300)"};
+  border-radius: 999px;
+  background: ${({ $active }) =>
+    $active ? "var(--color-light-neutral-1300)" : "var(--color-light-base-bg-primary)"};
+  color: ${({ $active }) =>
+    $active ? "var(--color-light-base-bg-primary)" : "var(--color-light-text-primary)"};
   cursor: pointer;
   font-size: 13px;
-  font-weight: 700;
   line-height: 18px;
-  text-align: left;
 
   &:disabled {
-    color: var(--color-light-text-secondary);
     cursor: default;
+    opacity: 0.5;
   }
 
-  &:hover:not(:disabled) {
-    text-decoration: underline;
+  &:focus-visible {
+    outline: 3px solid var(--color-light-status-negative);
+    outline-offset: 2px;
   }
 `;
 
-export const ScenarioStepAction = styled.span`
+export const ScenarioNote = styled.p`
+  margin: 0;
   color: var(--color-light-text-secondary);
   font-size: 13px;
-  line-height: 18px;
-`;
-
-export const DemoSectionTitle = styled(DemoTitle)`
-  margin-top: 20px;
-`;
-
-export const ScenarioStepLabel = styled.span`
-  color: var(--color-light-text-secondary);
-  font-size: 13px;
-  font-weight: 700;
   line-height: 18px;
 `;
