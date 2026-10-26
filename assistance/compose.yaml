@@ -92,8 +92,6 @@ services:
       ASSISTANCE_MCP_URL: http://mcp-tools:8002/mcp
       ASSISTANCE_MCP_TOKEN: ${ASSISTANCE_MCP_TOKEN:-}
       ASSISTANCE_MCP_TOKEN_FILE: /run/assistance/mcp-token
-      # Must match the llama-server --alias above. For another OpenAI-compatible provider set
-      # ASSISTANCE_LLAMA_URL, ASSISTANCE_LLM_API_KEY and ASSISTANCE_MODEL (see README).
       ASSISTANCE_MODEL: ${ASSISTANCE_MODEL:-qwen3-4b}
       ASSISTANCE_LLAMA_URL: ${ASSISTANCE_LLAMA_URL:-http://llm:8080}
       ASSISTANCE_LLM_API_KEY: ${ASSISTANCE_LLM_API_KEY:-}
