@@ -2,7 +2,9 @@ package service
 
 import (
 	"context"
+	"encoding/json"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/munchedbox23/alfa-smart-credit/backend/internal/core/domain"
@@ -116,15 +118,35 @@ func (s *Service) clientWait(ctx context.Context, appID string, until time.Time)
 	return total
 }
 
+const assistantHistoryLimit = 60
+
+type AssistantHistoryItem struct {
+	ID        string          `json:"id"`
+	Role      string          `json:"role"`
+	Text      string          `json:"text"`
+	Source    string          `json:"source,omitempty"`
+	Evidence  json.RawMessage `json:"evidence,omitempty"`
+	CreatedAt time.Time       `json:"created_at"`
+}
+
+type AssistantHistoryView struct {
+	Items     []AssistantHistoryItem `json:"items"`
+	SessionID string                 `json:"session_id,omitempty"`
+}
+
 func (s *Service) AssistantReply(ctx context.Context, a Actor, message, appID, sessionID string) (port.AssistantReply, error) {
 	if !a.isClient() {
 		return port.AssistantReply{}, domain.Forbidden()
 	}
+	message = strings.TrimSpace(message)
 	if message == "" {
 		return port.AssistantReply{}, domain.Validation(domain.FieldError{Field: "message", Code: "required", Message: "Введите сообщение"})
 	}
 	if len([]rune(message)) > 2000 {
 		return port.AssistantReply{}, domain.Validation(domain.FieldError{Field: "message", Code: "too_long", Message: "Сообщение слишком длинное"})
+	}
+	if err := s.allow("assistant:"+a.UserID, 20, time.Minute); err != nil {
+		return port.AssistantReply{}, err
 	}
 	if appID != "" {
 		if _, err := s.GetApplication(ctx, a, appID); err != nil {
@@ -134,5 +156,47 @@ func (s *Service) AssistantReply(ctx context.Context, a Actor, message, appID, s
 	if s.Assistant == nil {
 		return port.AssistantReply{}, domain.Conflict("assistant_unavailable", "Ассистент пока не подключён")
 	}
-	return s.Assistant.Reply(ctx, a.UserID, message, sessionID)
+	reply, err := s.Assistant.Reply(ctx, a.UserID, message, sessionID)
+	if err != nil {
+		return reply, err
+	}
+	now := s.Clock.Now()
+	history := s.Store.Repos().AssistantHistory
+	session := reply.SessionID
+	if err := history.Append(ctx, domain.AssistantMessage{ID: s.IDs.NewID(), UserID: a.UserID, SessionID: session, Role: "user", Text: message, CreatedAt: now}); err != nil {
+		return reply, err
+	}
+	reply.Evidence = s.vetEvidence(ctx, a, reply.Evidence)
+	var evidence []byte
+	if reply.Evidence != nil {
+		evidence, _ = json.Marshal(reply.Evidence)
+	}
+	err = history.Append(ctx, domain.AssistantMessage{ID: s.IDs.NewID(), UserID: a.UserID, SessionID: session, Role: "assistant", Text: reply.Reply,
+		Source: reply.Source, Fallback: reply.Fallback, Evidence: evidence, CreatedAt: now.Add(time.Millisecond)})
+	return reply, err
+}
+
+func (s *Service) AssistantHistory(ctx context.Context, a Actor) (AssistantHistoryView, error) {
+	if !a.isClient() {
+		return AssistantHistoryView{}, domain.Forbidden()
+	}
+	items, err := s.Store.Repos().AssistantHistory.List(ctx, a.UserID, assistantHistoryLimit)
+	if err != nil {
+		return AssistantHistoryView{}, err
+	}
+	out := AssistantHistoryView{Items: make([]AssistantHistoryItem, 0, len(items))}
+	for _, m := range items {
+		out.Items = append(out.Items, AssistantHistoryItem{ID: m.ID, Role: m.Role, Text: m.Text, Source: m.Source, Evidence: m.Evidence, CreatedAt: m.CreatedAt})
+		if m.SessionID != "" && !m.Fallback {
+			out.SessionID = m.SessionID
+		}
+	}
+	return out, nil
+}
+
+func (s *Service) ClearAssistantHistory(ctx context.Context, a Actor) error {
+	if !a.isClient() {
+		return domain.Forbidden()
+	}
+	return s.Store.Repos().AssistantHistory.Clear(ctx, a.UserID)
 }

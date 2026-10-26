@@ -41,7 +41,7 @@ type CreateApplicationInput struct {
 }
 
 func (s *Service) CreateApplication(ctx context.Context, a Actor, in CreateApplicationInput) (any, error) {
-	if !a.isClient() {
+	if !a.isClient() || !a.CanPrepare {
 		return nil, domain.Forbidden()
 	}
 	return s.run(ctx, a, in.OperationKey, "create_application", in, func(r port.Repos) (any, error) {
@@ -76,7 +76,7 @@ type PatchApplicationInput struct {
 }
 
 func (s *Service) PatchApplication(ctx context.Context, a Actor, in PatchApplicationInput) (any, error) {
-	if !a.isClient() {
+	if !a.isClient() || !a.CanPrepare {
 		return nil, domain.Forbidden()
 	}
 	return s.run(ctx, a, "", "", nil, func(r port.Repos) (any, error) {
@@ -147,7 +147,7 @@ type SubmitInput struct {
 }
 
 func (s *Service) SubmitApplication(ctx context.Context, a Actor, in SubmitInput) (any, error) {
-	if !a.isClient() {
+	if !a.isClient() || !a.CanSubmit {
 		return nil, domain.Forbidden()
 	}
 	return s.run(ctx, a, in.OperationKey, "submit:"+in.ID, in, func(r port.Repos) (any, error) {
@@ -220,7 +220,7 @@ type RespondInput struct {
 }
 
 func (s *Service) RespondToInformationRequest(ctx context.Context, a Actor, in RespondInput) (any, error) {
-	if !a.isClient() {
+	if !a.isClient() || !a.CanSubmit {
 		return nil, domain.Forbidden()
 	}
 	return s.run(ctx, a, in.OperationKey, "respond:"+in.ID, in, func(r port.Repos) (any, error) {
@@ -319,6 +319,10 @@ func (s *Service) RespondToInformationRequest(ctx context.Context, a Actor, in R
 			Message: "Клиент ответил на запрос сведений"}); err != nil {
 			return nil, err
 		}
+		if err := s.notifyStaff(ctx, r, app.AssignedManagerID, "", notice{Kind: NotifClientAnswered, Title: "Клиент ответил на запрос сведений",
+			Body: appRef(app, s.companyName(ctx, r, app.CompanyID)), Link: staffLink(app.ID), Important: true, AppID: app.ID}); err != nil {
+			return nil, err
+		}
 		return s.buildView(ctx, r, a, app)
 	})
 }
@@ -333,10 +337,10 @@ func (s *Service) ListApplications(ctx context.Context, a Actor) ([]ApplicationL
 		return nil, err
 	}
 	sort.Slice(apps, func(i, j int) bool { return apps[i].CreatedAt.After(apps[j].CreatedAt) })
-	return s.listItems(ctx, r, apps, false)
+	return s.listItems(ctx, r, apps, false, a.UserID)
 }
 
-func (s *Service) listItems(ctx context.Context, r port.Repos, apps []domain.Application, forManager bool) ([]ApplicationListItem, error) {
+func (s *Service) listItems(ctx context.Context, r port.Repos, apps []domain.Application, forManager bool, viewerID string) ([]ApplicationListItem, error) {
 	products := map[string]domain.Product{}
 	companies := map[string]string{}
 	out := make([]ApplicationListItem, 0, len(apps))
@@ -363,6 +367,9 @@ func (s *Service) listItems(ctx context.Context, r port.Repos, apps []domain.App
 			it.Title = "Черновик · " + subject
 		} else {
 			it.Title = "№" + itoa(app.Number) + " · " + subject
+		}
+		if n, err := r.Messages.Unread(ctx, app.ID, viewerID); err == nil {
+			it.UnreadChat = n
 		}
 		if app.Status == domain.StatusApproved {
 			if d, err := r.Disbursements.Get(ctx, app.ID); err == nil {
@@ -496,7 +503,7 @@ func (s *Service) buildView(ctx context.Context, r port.Repos, a Actor, app doma
 		if dec.Outcome == domain.OutcomeApproved {
 			if d, err := r.Disbursements.Get(ctx, app.ID); err == nil {
 				v.Disbursement = &DisbursementView{Status: d.Status, Terms: d.Terms, Simulated: true,
-					AcceptedAt: d.AcceptedAt, SignedAt: d.SignedAt, DisbursedAt: d.DisbursedAt}
+					AcceptedAt: d.AcceptedAt, SignedAt: d.SignedAt, DisbursedAt: d.DisbursedAt, Schedule: schedulePreview(d)}
 				if d.HandedOffTo != "" {
 					if v.Disbursement.HandOff, err = s.handOffView(ctx, r, d); err != nil {
 						return v, err
@@ -516,7 +523,7 @@ func (s *Service) buildView(ctx context.Context, r port.Repos, a Actor, app doma
 	}
 	v.Steps = buildSteps(app, v.Decision, v.Disbursement)
 	if a.isManager() {
-		iv, err := s.internalView(ctx, r, app, p)
+		iv, err := s.internalView(ctx, r, app, p, a.UserID)
 		if err != nil {
 			return v, err
 		}
@@ -555,6 +562,9 @@ func infoView(r domain.InfoRequest, manager bool) InfoRequestView {
 func decisionView(d domain.Decision, requested domain.Form, manager bool) *DecisionView {
 	v := &DecisionView{Outcome: d.Outcome, ClientExplanation: d.ClientExplanation, ApprovedTerms: d.ApprovedTerms, DecidedAt: d.DecidedAt}
 	if d.ApprovedTerms != nil {
+		if d.ApprovedTerms.ProductID != "" {
+			v.Differences = append(v.Differences, "product")
+		}
 		if requested.RequestedAmount != nil && *requested.RequestedAmount != d.ApprovedTerms.Amount {
 			v.Differences = append(v.Differences, "amount")
 		}
@@ -564,7 +574,7 @@ func decisionView(d domain.Decision, requested domain.Form, manager bool) *Decis
 	}
 	if manager {
 		v.Source, v.ReasonCode, v.ReasonCodes = d.Source, d.ReasonCode, d.ReasonCodes
-		v.InternalComment, v.DecidedBy, v.PolicyVersion = d.InternalComment, d.DecidedBy, d.PolicyVersion
+		v.InternalComment, v.DecidedBy, v.PolicyVersion, v.Override = d.InternalComment, d.DecidedBy, d.PolicyVersion, d.Override
 	}
 	return v
 }
@@ -617,16 +627,23 @@ func availableActions(a Actor, app domain.Application, openReq bool, disb *Disbu
 	if a.isClient() {
 		switch app.Status {
 		case domain.StatusDraft:
-			acts = append(acts, "edit", "submit")
+			if a.CanPrepare {
+				acts = append(acts, "edit")
+			}
+			if a.CanSubmit {
+				acts = append(acts, "submit")
+			}
 		case domain.StatusWaitingForClient:
-			if openReq {
+			if openReq && a.CanSubmit {
 				acts = append(acts, "respond")
 			}
 		case domain.StatusApproved:
 			if disb != nil {
 				switch {
-				case disb.Status == domain.DisbOfferPending && a.CanSign:
+				case disb.Status == domain.DisbOfferPending && a.CanAccept && a.CanSign:
 					acts = append(acts, "accept_offer", "sign")
+				case disb.Status == domain.DisbOfferPending && a.CanAccept:
+					acts = append(acts, "accept_offer")
 				case disb.Status == domain.DisbOfferAccepted && a.CanSign:
 					acts = append(acts, "sign")
 				case disb.Status == domain.DisbOfferPending && disb.HandOff == nil:
@@ -647,9 +664,11 @@ func availableActions(a Actor, app domain.Application, openReq bool, disb *Disbu
 	}
 	if mine && app.Status == domain.StatusManualReview && !openReq {
 		acts = append(acts, "request_information")
-		acts = append(acts, "reject")
-		if in != nil && len(in.ApprovalBlockers) == 0 {
-			acts = append(acts, "approve")
+		if a.CanDecide {
+			acts = append(acts, "reject")
+			if in != nil && len(in.ApprovalBlockers) == 0 {
+				acts = append(acts, "approve", "counter_offer")
+			}
 		}
 	}
 	if app.ProcessingStatus == domain.ProcFailed {

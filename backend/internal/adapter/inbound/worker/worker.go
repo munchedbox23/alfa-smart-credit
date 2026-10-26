@@ -34,6 +34,16 @@ func (w *Worker) Run(ctx context.Context) {
 				break
 			}
 		}
+		for ctx.Err() == nil {
+			did, err := w.Svc.RunMail(ctx)
+			if err != nil {
+				w.Log.Error("mail worker failed", "err", err)
+				break
+			}
+			if !did {
+				break
+			}
+		}
 		select {
 		case <-ctx.Done():
 			return

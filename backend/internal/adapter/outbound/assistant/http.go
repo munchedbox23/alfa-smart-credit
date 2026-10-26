@@ -63,9 +63,10 @@ func (h *HTTP) Reply(ctx context.Context, userID, message, sessionID string) (po
 		return fallback(), nil
 	}
 	var result struct {
-		Reply     string `json:"reply"`
-		SessionID string `json:"session_id"`
-		Source    string `json:"source"`
+		Reply     string       `json:"reply"`
+		SessionID string       `json:"session_id"`
+		Source    string       `json:"source"`
+		Evidence  *rawEvidence `json:"evidence"`
 	}
 	dec := json.NewDecoder(io.LimitReader(resp.Body, maxReplyBytes+1))
 	if err := dec.Decode(&result); err != nil || result.Source != "mock" || strings.TrimSpace(result.Reply) == "" || result.SessionID == "" {
@@ -74,5 +75,5 @@ func (h *HTTP) Reply(ctx context.Context, userID, message, sessionID string) (po
 	if len(result.Reply) > maxReplyBytes {
 		return fallback(), nil
 	}
-	return port.AssistantReply{Reply: result.Reply, SessionID: result.SessionID, Source: result.Source}, nil
+	return port.AssistantReply{Reply: result.Reply, SessionID: result.SessionID, Source: result.Source, Evidence: result.Evidence.clean()}, nil
 }

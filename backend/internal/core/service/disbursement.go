@@ -23,7 +23,7 @@ func (s *Service) SignContract(ctx context.Context, a Actor, in OfferActionInput
 
 func (s *Service) disbStep(ctx context.Context, a Actor, in OfferActionInput, scope string,
 	from, to domain.DisbursementStatus, code, msg string) (any, error) {
-	if !a.isClient() || !a.CanSign {
+	if !a.isClient() || !a.CanSign || !a.CanAccept && to == domain.DisbOfferAccepted {
 		return nil, domain.Forbidden()
 	}
 	return s.run(ctx, a, in.OperationKey, scope+":"+in.ID, in, func(r port.Repos) (any, error) {
@@ -40,6 +40,9 @@ func (s *Service) disbStep(ctx context.Context, a Actor, in OfferActionInput, sc
 		}
 		now := s.Clock.Now()
 		if to == domain.DisbSigned && d.Status == domain.DisbOfferPending {
+			if !a.CanAccept {
+				return nil, domain.Forbidden()
+			}
 			d.Status, d.AcceptedAt = domain.DisbOfferAccepted, &now
 			if err := s.addEvent(ctx, r, domain.Event{ApplicationID: app.ID, Code: "OFFER_ACCEPTED", AppVersion: app.Version,
 				ActorType: "ENTREPRENEUR", ActorID: a.UserID, Message: "Подписант принял предложение"}); err != nil {
@@ -69,6 +72,12 @@ func (s *Service) disbStep(ctx context.Context, a Actor, in OfferActionInput, sc
 			ActorType: "ENTREPRENEUR", ActorID: a.UserID, Message: msg}); err != nil {
 			return nil, err
 		}
+		if to == domain.DisbSigned {
+			if err := s.notifyCompany(ctx, r, app.CompanyID, a.UserID, notice{Kind: NotifSigned, Title: "Договор подписан",
+				Body: "Заявка " + appRef(app, "") + ": деньги будут зачислены на расчётный счёт.", Link: clientLink(app.ID), AppID: app.ID}, nil); err != nil {
+				return nil, err
+			}
+		}
 		return s.buildView(ctx, r, a, app)
 	})
 }
@@ -77,13 +86,13 @@ func (s *Service) HandOffOffer(ctx context.Context, a Actor, in OfferActionInput
 	if !a.isClient() {
 		return nil, domain.Forbidden()
 	}
-	if a.CanSign {
-		return nil, domain.Conflict("signer_can_sign", "У вас есть право подписи: примите предложение сами")
-	}
 	return s.run(ctx, a, in.OperationKey, "handoff:"+in.ID, in, func(r port.Repos) (any, error) {
 		app, err := s.loadApp(ctx, r, a, in.ID)
 		if err != nil {
 			return nil, err
+		}
+		if a.CanSign && a.CanAccept {
+			return nil, domain.Conflict("signer_can_sign", "У вас есть право принять и подписать: сделайте это сами")
 		}
 		d, err := r.Disbursements.Get(ctx, app.ID)
 		if err != nil {
@@ -108,6 +117,11 @@ func (s *Service) HandOffOffer(ctx context.Context, a Actor, in OfferActionInput
 			ActorType: "ENTREPRENEUR", ActorID: a.UserID, Message: "Предложение передано подписанту: " + signer.FullName}); err != nil {
 			return nil, err
 		}
+		if err := s.deliver(ctx, r, []domain.User{signer}, notice{Kind: NotifSignatureHandoff, Title: "Вам передали заявку на подпись",
+			Body: "Заявка " + appRef(app, "") + " одобрена. Проверьте условия, примите предложение и подпишите договор.",
+			Link: clientLink(app.ID), Important: true, AppID: app.ID}, a.UserID); err != nil {
+			return nil, err
+		}
 		return s.buildView(ctx, r, a, app)
 	})
 }
@@ -118,7 +132,7 @@ func (s *Service) companySigner(ctx context.Context, r port.Repos, companyID str
 		return domain.User{}, err
 	}
 	for _, u := range users {
-		if u.CanSign {
+		if u.CanSign && u.CanAccept && u.Active() {
 			return u, nil
 		}
 	}
@@ -143,7 +157,11 @@ func (s *Service) disburse(ctx context.Context, job domain.Job) error {
 		if err != nil {
 			return err
 		}
-		return s.addEvent(ctx, r, domain.Event{ApplicationID: app.ID, Code: "FUNDS_DISBURSED_SIMULATED", AppVersion: app.Version,
-			ActorType: "SYSTEM", Message: "Выдача смоделирована: деньги «зачислены» на расчётный счёт (демо)"})
+		if err := s.addEvent(ctx, r, domain.Event{ApplicationID: app.ID, Code: "FUNDS_DISBURSED_SIMULATED", AppVersion: app.Version,
+			ActorType: "SYSTEM", Message: "Выдача смоделирована: деньги «зачислены» на расчётный счёт (демо)"}); err != nil {
+			return err
+		}
+		return s.notifyCompany(ctx, r, app.CompanyID, "", notice{Kind: NotifDisbursed, Title: "Деньги зачислены (демо)",
+			Body: "Заявка " + appRef(app, "") + ": выдача смоделирована на расчётный счёт.", Link: clientLink(app.ID), Important: true, AppID: app.ID}, nil)
 	})
 }

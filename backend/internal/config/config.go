@@ -24,6 +24,13 @@ type Config struct {
 	SessionTTL       time.Duration
 	RememberTTL      time.Duration
 	RunWorker        bool
+	SMTPHost         string
+	SMTPPort         string
+	SMTPFrom         string
+	SMTPUsername     string
+	SMTPPassword     string
+	SMTPStartTLS     bool
+	PublicURL        string
 }
 
 func Load() (Config, error) {
@@ -38,6 +45,13 @@ func Load() (Config, error) {
 		AutoMigrate:      env("AUTO_MIGRATE", "true") == "true",
 		SeedDemo:         env("SEED_DEMO", "true") == "true",
 		RunWorker:        env("RUN_WORKER", "true") == "true",
+		SMTPHost:         os.Getenv("SMTP_HOST"),
+		SMTPPort:         env("SMTP_PORT", "587"),
+		SMTPFrom:         env("SMTP_FROM", "kabinet@alfa-demo.local"),
+		SMTPUsername:     os.Getenv("SMTP_USERNAME"),
+		SMTPPassword:     os.Getenv("SMTP_PASSWORD"),
+		SMTPStartTLS:     env("SMTP_STARTTLS", "false") == "true",
+		PublicURL:        os.Getenv("PUBLIC_URL"),
 	}
 	var err error
 	if c.MLTimeout, err = seconds("ML_TIMEOUT_SECONDS", 15); err != nil {

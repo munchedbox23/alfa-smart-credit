@@ -21,6 +21,9 @@ type Config struct {
 	WorkerID       string
 
 	FeatureSchemaVersion string
+
+	MailEnabled bool
+	PublicURL   string
 }
 
 func (c Config) withDefaults() Config {
@@ -59,6 +62,15 @@ type Deps struct {
 
 	// Recommender необязателен: без него витрина собирается по правилам из задачи компании.
 	Recommender port.Recommender
+
+	Limiter port.RateLimiter
+	Bus     port.EventPublisher
+	Mailer  port.Mailer
+
+	DemoScenarios []domain.DemoScenario
+
+	// External необязателен: без него этап подготовки данных не обращается к внешним источникам.
+	External port.ExternalSources
 }
 
 type Service struct {
@@ -69,10 +81,16 @@ type Service struct {
 func New(d Deps, cfg Config) *Service { return &Service{Deps: d, cfg: cfg.withDefaults()} }
 
 type Actor struct {
-	UserID    string
-	Role      domain.Role
-	CompanyID string
-	CanSign   bool
+	UserID     string
+	Role       domain.Role
+	CompanyID  string
+	CanPrepare bool
+	CanSubmit  bool
+	CanAccept  bool
+	CanSign    bool
+
+	CanDecide       bool
+	CanManagePolicy bool
 }
 
 func (a Actor) isClient() bool  { return a.Role == domain.RoleEntrepreneur }
@@ -121,7 +139,31 @@ func (s *Service) run(ctx context.Context, actor Actor, key, scope string, req a
 
 func (s *Service) addEvent(ctx context.Context, r port.Repos, e domain.Event) error {
 	e.CreatedAt = s.Clock.Now()
-	return r.Events.Append(ctx, e)
+	if err := r.Events.Append(ctx, e); err != nil {
+		return err
+	}
+	s.signalApplication(ctx, r, e.ApplicationID)
+	return nil
+}
+
+func (s *Service) signalApplication(ctx context.Context, r port.Repos, appID string) {
+	if s.Bus == nil || r.OnCommit == nil {
+		return
+	}
+	app, err := r.Applications.ByID(ctx, appID)
+	if err != nil {
+		return
+	}
+	event := port.Event{Kind: port.EventApplication, ApplicationID: app.ID, CompanyID: app.CompanyID}
+	r.OnCommit(func() { s.Bus.Publish(event) })
+}
+
+func (s *Service) signalUsers(r port.Repos, userIDs []string, appID string) {
+	if s.Bus == nil || r.OnCommit == nil || len(userIDs) == 0 {
+		return
+	}
+	event := port.Event{Kind: port.EventNotification, ApplicationID: appID, UserIDs: userIDs}
+	r.OnCommit(func() { s.Bus.Publish(event) })
 }
 
 func actorType(a Actor) string {

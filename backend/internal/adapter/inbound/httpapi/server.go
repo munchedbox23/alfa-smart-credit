@@ -25,6 +25,7 @@ type Deps struct {
 	AllowedOrigin string
 	OpenAPI       []byte
 	Clock         port.Clock
+	Events        port.EventSource
 }
 
 type server struct{ Deps }
@@ -54,12 +55,18 @@ func NewRouter(d Deps) http.Handler {
 	mux.HandleFunc("GET "+p+"/healthz", s.healthz)
 	mux.HandleFunc("GET "+p+"/openapi.yaml", s.openapi)
 	mux.HandleFunc("GET "+p+"/demo-profiles", s.demoProfiles)
+	mux.HandleFunc("GET "+p+"/demo-scenarios", s.demoScenarios)
 	mux.HandleFunc("GET "+p+"/catalog", s.catalog)
 	mux.HandleFunc("GET "+p+"/documents/privacy", s.privacyDocument)
 	mux.HandleFunc("POST "+p+"/auth/login", s.login)
 	mux.HandleFunc("POST "+p+"/auth/logout", s.logout)
 	mux.HandleFunc("POST "+p+"/demo-sessions", s.demoSession)
+	mux.HandleFunc("POST "+p+"/auth/invitations/inspect", s.inspectInvitation)
+	mux.HandleFunc("POST "+p+"/auth/invitations/accept", s.acceptInvitation)
+	mux.HandleFunc("POST "+p+"/auth/password", s.auth(s.changePassword))
+	mux.HandleFunc("POST "+p+"/auth/logout-all", s.auth(s.logoutAll))
 
+	mux.HandleFunc("GET "+p+"/events/stream", s.auth(s.stream))
 	mux.HandleFunc("GET "+p+"/me", s.auth(s.me))
 	mux.HandleFunc("GET "+p+"/offers", s.auth(s.offers))
 	mux.HandleFunc("GET "+p+"/applications", s.auth(s.listApplications))
@@ -73,9 +80,42 @@ func NewRouter(d Deps) http.Handler {
 	mux.HandleFunc("POST "+p+"/applications/{id}/offer/sign", s.auth(s.signOffer))
 	mux.HandleFunc("POST "+p+"/applications/{id}/offer/handoff", s.auth(s.handOffOffer))
 	mux.HandleFunc("POST "+p+"/assistant/messages", s.auth(s.assistant))
+	mux.HandleFunc("GET "+p+"/assistant/history", s.auth(s.assistantHistory))
+	mux.HandleFunc("DELETE "+p+"/assistant/history", s.auth(s.clearAssistantHistory))
+	mux.HandleFunc("GET "+p+"/applications/{id}/messages", s.auth(s.conversation))
+	mux.HandleFunc("POST "+p+"/applications/{id}/messages", s.auth(s.postMessage))
+	mux.HandleFunc("POST "+p+"/applications/{id}/messages/read", s.auth(s.readConversation))
+	mux.HandleFunc("GET "+p+"/applications/{id}/documents", s.auth(s.documents))
+	mux.HandleFunc("POST "+p+"/applications/{id}/documents", s.auth(s.uploadDocument))
+	mux.HandleFunc("GET "+p+"/applications/{id}/documents/{docId}/content", s.auth(s.documentContent))
+	mux.HandleFunc("DELETE "+p+"/applications/{id}/documents/{docId}", s.auth(s.deleteDocument))
+	mux.HandleFunc("GET "+p+"/applications/{id}/files", s.auth(s.files))
+	mux.HandleFunc("GET "+p+"/applications/{id}/files/{kind}", s.auth(s.renderFile))
+
+	mux.HandleFunc("GET "+p+"/company/team", s.auth(s.team))
+	mux.HandleFunc("POST "+p+"/company/invitations", s.auth(s.invite))
+	mux.HandleFunc("POST "+p+"/company/invitations/{id}/resend", s.auth(s.resendInvitation))
+	mux.HandleFunc("DELETE "+p+"/company/invitations/{id}", s.auth(s.cancelInvitation))
+	mux.HandleFunc("PATCH "+p+"/company/employees/{id}", s.auth(s.updateEmployee))
+	mux.HandleFunc("DELETE "+p+"/company/employees/{id}/access", s.auth(s.revokeEmployee))
+	mux.HandleFunc("GET "+p+"/company/audit", s.auth(s.companyAudit))
+
+	mux.HandleFunc("GET "+p+"/notifications", s.auth(s.notifications))
+	mux.HandleFunc("GET "+p+"/notifications/unread-count", s.auth(s.unreadNotifications))
+	mux.HandleFunc("POST "+p+"/notifications/read-all", s.auth(s.readAllNotifications))
+	mux.HandleFunc("GET "+p+"/notifications/settings", s.auth(s.notificationSettings))
+	mux.HandleFunc("PUT "+p+"/notifications/settings", s.auth(s.putNotificationSettings))
+	mux.HandleFunc("POST "+p+"/notifications/{id}/read", s.auth(s.readNotification))
 
 	mux.HandleFunc("GET "+p+"/manager/applications", s.auth(s.queue))
+	mux.HandleFunc("GET "+p+"/manager/applications/page", s.auth(s.queuePage))
 	mux.HandleFunc("GET "+p+"/manager/metrics", s.auth(s.metrics))
+	mux.HandleFunc("GET "+p+"/manager/analytics", s.auth(s.analytics))
+	mux.HandleFunc("GET "+p+"/manager/policies", s.auth(s.policies))
+	mux.HandleFunc("POST "+p+"/manager/policies", s.auth(s.createPolicy))
+	mux.HandleFunc("GET "+p+"/manager/products", s.auth(s.staffProducts))
+	mux.HandleFunc("GET "+p+"/manager/products/{id}/versions", s.auth(s.productVersions))
+	mux.HandleFunc("PUT "+p+"/manager/products/{id}", s.auth(s.updateProduct))
 	mux.HandleFunc("POST "+p+"/manager/applications/{id}/claim", s.auth(s.claim))
 	mux.HandleFunc("POST "+p+"/manager/applications/{id}/information-requests", s.auth(s.requestInfo))
 	mux.HandleFunc("POST "+p+"/manager/applications/{id}/decision", s.auth(s.decide))
@@ -84,7 +124,7 @@ func NewRouter(d Deps) http.Handler {
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		s.writeErr(w, r, &domain.Error{Kind: domain.KindNotFound, Code: "not_found", Message: "Маршрут не найден"})
 	})
-	return chain(mux, s.requestIDMW, s.recoverMW, s.corsMW, s.logMW)
+	return chain(mux, s.metaMW, s.requestIDMW, s.recoverMW, s.corsMW, s.securityHeadersMW, s.logMW)
 }
 
 func (s *server) writeJSON(w http.ResponseWriter, status int, v any) {
@@ -130,6 +170,10 @@ func httpStatus(k domain.Kind) int {
 		return http.StatusNotFound
 	case domain.KindConflict:
 		return http.StatusConflict
+	case domain.KindTooManyRequests:
+		return http.StatusTooManyRequests
+	case domain.KindGone:
+		return http.StatusGone
 	}
 	return http.StatusInternalServerError
 }
@@ -140,6 +184,9 @@ func (s *server) writeErr(w http.ResponseWriter, r *http.Request, err error) {
 	if de, ok := domain.AsError(err); ok {
 		status = httpStatus(de.Kind)
 		body.Code, body.Message, body.Retryable = de.Code, de.Message, de.Retryable
+		if de.RetryAfter > 0 {
+			w.Header().Set("Retry-After", strconv.Itoa(int(de.RetryAfter.Seconds())+1))
+		}
 		if de.Fields != nil {
 			body.FieldErrors = de.Fields
 		}
@@ -246,7 +293,7 @@ func (s *server) corsMW(next http.Handler) http.Handler {
 			h.Set("Access-Control-Allow-Origin", s.AllowedOrigin)
 			h.Set("Vary", "Origin")
 			h.Set("Access-Control-Allow-Headers", "Authorization, Content-Type, X-Request-ID, X-Operation-Key, X-Auth-Mode")
-			h.Set("Access-Control-Allow-Methods", "GET, POST, PATCH, OPTIONS")
+			h.Set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
 			h.Set("Access-Control-Expose-Headers", "X-Request-ID")
 		}
 		if r.Method == http.MethodOptions {
@@ -264,6 +311,8 @@ type statusWriter struct {
 
 func (sw *statusWriter) WriteHeader(c int) { sw.status = c; sw.ResponseWriter.WriteHeader(c) }
 
+func (sw *statusWriter) Unwrap() http.ResponseWriter { return sw.ResponseWriter }
+
 func (s *server) logMW(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		start := time.Now()
@@ -271,5 +320,28 @@ func (s *server) logMW(next http.Handler) http.Handler {
 		next.ServeHTTP(sw, r)
 		s.Log.Info("http", "method", r.Method, "path", r.URL.Path, "status", sw.status,
 			"ms", time.Since(start).Milliseconds(), "request_id", requestID(r.Context()))
+	})
+}
+
+func (s *server) metaMW(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := service.WithMeta(r.Context(), service.RequestMeta{IP: clientIP(r), UserAgent: truncate(r.UserAgent(), 300), RequestID: requestID(r.Context())})
+		next.ServeHTTP(w, r.WithContext(ctx))
+	})
+}
+
+func (s *server) securityHeadersMW(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		h := w.Header()
+		h.Set("X-Content-Type-Options", "nosniff")
+		h.Set("X-Frame-Options", "DENY")
+		h.Set("Referrer-Policy", "no-referrer")
+		h.Set("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+		h.Set("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'")
+		h.Set("Cache-Control", "no-store")
+		if isHTTPS(r) {
+			h.Set("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+		}
+		next.ServeHTTP(w, r)
 	})
 }

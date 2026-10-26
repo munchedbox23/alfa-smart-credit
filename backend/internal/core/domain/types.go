@@ -21,17 +21,30 @@ type User struct {
 	FullName     string
 	Position     string
 	CompanyID    string
+	CanPrepare   bool
+	CanSubmit    bool
+	CanAccept    bool
 	CanSign      bool
 	Demo         bool
 	CreatedAt    time.Time
+
+	CanDecide       bool
+	CanManagePolicy bool
+
+	CredentialsVersion int
+	DisabledAt         *time.Time
+	Email              string
 }
 
+func (u User) Active() bool { return u.DisabledAt == nil }
+
 type Session struct {
-	ID        string
-	UserID    string
-	TokenHash string
-	ExpiresAt time.Time
-	CreatedAt time.Time
+	ID                 string
+	UserID             string
+	TokenHash          string
+	ExpiresAt          time.Time
+	CreatedAt          time.Time
+	CredentialsVersion int
 }
 
 type Financials struct {
@@ -137,6 +150,17 @@ type Policy struct {
 	MaxTrancheTermMonths int
 	MaxReceiptDays       int
 	Active               bool
+
+	Note      string    `json:"note,omitempty"`
+	CreatedBy string    `json:"created_by,omitempty"`
+	CreatedAt time.Time `json:"created_at,omitempty"`
+}
+
+type ProductVersion struct {
+	Product
+	Note      string
+	CreatedBy string
+	CreatedAt time.Time
 }
 
 type Status string
@@ -309,6 +333,9 @@ type ApprovedTerms struct {
 	TermMonths     int            `json:"term_months"`
 	AnnualRate     float64        `json:"annual_rate"`
 	MonthlyPayment *money.Kopecks `json:"monthly_payment,omitempty"`
+
+	ProductID   string `json:"product_id,omitempty"`
+	ProductName string `json:"product_name,omitempty"`
 }
 
 type Decision struct {
@@ -328,6 +355,7 @@ type Decision struct {
 	PolicyVersion      string
 	SnapshotID         string
 	AnalysisRunID      string
+	Override           bool
 }
 
 type Event struct {
@@ -423,4 +451,153 @@ type Consent struct {
 	AcceptedAt      time.Time
 	IP              string
 	UserAgent       string
+}
+
+type Notification struct {
+	ID            string
+	UserID        string
+	Kind          string
+	Title         string
+	Body          string
+	Link          string
+	ApplicationID string
+	Important     bool
+	ReadAt        *time.Time
+	CreatedAt     time.Time
+}
+
+type NotificationSettings struct {
+	UserID        string
+	ImportantOnly bool
+	EmailEnabled  bool
+}
+
+type MailMessage struct {
+	ID             string
+	UserID         string
+	To             string
+	Subject        string
+	Body           string
+	NotificationID string
+	Attempts       int
+	NextAttemptAt  time.Time
+	CreatedAt      time.Time
+}
+
+type MessageAuthor string
+
+const (
+	AuthorClient MessageAuthor = "CLIENT"
+	AuthorStaff  MessageAuthor = "STAFF"
+)
+
+type Message struct {
+	ID            string
+	ApplicationID string
+	AuthorID      string
+	AuthorName    string
+	AuthorSide    MessageAuthor
+	Text          string
+	CreatedAt     time.Time
+}
+
+type Invitation struct {
+	ID          string
+	CompanyID   string
+	InvitedBy   string
+	FullName    string
+	Position    string
+	Phone       string
+	CanPrepare  bool
+	CanSubmit   bool
+	CanAccept   bool
+	CanSign     bool
+	TokenHash   string
+	ExpiresAt   time.Time
+	AcceptedAt  *time.Time
+	CancelledAt *time.Time
+	CreatedAt   time.Time
+}
+
+func (i Invitation) Pending(now time.Time) bool {
+	return i.AcceptedAt == nil && i.CancelledAt == nil && i.ExpiresAt.After(now)
+}
+
+type AuditEntry struct {
+	ID         int64
+	At         time.Time
+	ActorID    string
+	ActorName  string
+	ActorRole  string
+	CompanyID  string
+	Action     string
+	TargetType string
+	TargetID   string
+	Details    map[string]any
+	RequestID  string
+	IP         string
+}
+
+type AssistantMessage struct {
+	ID        string
+	UserID    string
+	SessionID string
+	Role      string
+	Text      string
+	Source    string
+	Fallback  bool
+	Evidence  []byte
+	CreatedAt time.Time
+}
+
+type Document struct {
+	ID            string
+	ApplicationID string
+	MessageID     string
+	UploadedBy    string
+	UploaderName  string
+	Side          MessageAuthor
+	Title         string
+	FileName      string
+	ContentType   string
+	Size          int
+	SHA256        string
+	Data          []byte
+	CreatedAt     time.Time
+}
+
+type ExternalSource string
+
+const (
+	SourceRegistry ExternalSource = "EGRUL"
+	SourceFNS      ExternalSource = "FNS_TRANSPARENT"
+	SourceBureau   ExternalSource = "BKI"
+)
+
+type ExternalStatus string
+
+const (
+	ExternalOK          ExternalStatus = "OK"
+	ExternalWarn        ExternalStatus = "WARN"
+	ExternalAlert       ExternalStatus = "ALERT"
+	ExternalUnavailable ExternalStatus = "UNAVAILABLE"
+)
+
+type ExternalFact struct {
+	Label string `json:"label"`
+	Value string `json:"value"`
+}
+
+// ExternalCheck — результат запроса к смоделированному внешнему источнику по компании из снимка заявки.
+type ExternalCheck struct {
+	ID            string
+	ApplicationID string
+	SnapshotID    string
+	Source        ExternalSource
+	Status        ExternalStatus
+	Title         string
+	Summary       string
+	Facts         []ExternalFact
+	Simulated     bool
+	CheckedAt     time.Time
 }

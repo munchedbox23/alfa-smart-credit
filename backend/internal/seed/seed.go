@@ -2,6 +2,7 @@ package seed
 
 import (
 	"context"
+	"errors"
 
 	"github.com/munchedbox23/alfa-smart-credit/backend/internal/core/domain"
 	"github.com/munchedbox23/alfa-smart-credit/backend/internal/core/port"
@@ -19,10 +20,12 @@ const (
 	UserVertikal = "00000000-0000-4000-8000-000000000104"
 	UserSezon    = "00000000-0000-4000-8000-000000000105"
 
-	UserMayakSigner    = "00000000-0000-4000-8000-000000000106"
-	UserVertikalSigner = "00000000-0000-4000-8000-000000000107"
-	UserManager1       = "00000000-0000-4000-8000-000000000201"
-	UserManager2       = "00000000-0000-4000-8000-000000000202"
+	UserMayakSigner     = "00000000-0000-4000-8000-000000000106"
+	UserVertikalSigner  = "00000000-0000-4000-8000-000000000107"
+	UserMayakAccountant = "00000000-0000-4000-8000-000000000108"
+	UserManager1        = "00000000-0000-4000-8000-000000000201"
+	UserManager2        = "00000000-0000-4000-8000-000000000202"
+	UserManager3        = "00000000-0000-4000-8000-000000000203"
 
 	CompanyMayak    = "00000000-0000-4000-8000-000000000001"
 	CompanyVektor   = "00000000-0000-4000-8000-000000000002"
@@ -80,9 +83,17 @@ func fin(receipts, expenses, debt *money.Kopecks) domain.Financials {
 		Period: "апрель–сентябрь 2026", Source: "BANK_ACCOUNTS_SYNTHETIC", Coverage: "ALL_BUSINESS", Currency: "RUB"}
 }
 
+type grants struct{ prepare, submit, accept, sign bool }
+
+var (
+	fullAccess     = grants{prepare: true, submit: true, accept: true, sign: true}
+	representative = grants{prepare: true, submit: true}
+	preparer       = grants{prepare: true}
+)
+
 type member struct {
 	id, phone, fullName, position string
-	canSign                       bool
+	grants                        grants
 }
 
 type scenario struct {
@@ -96,8 +107,9 @@ func scenarios() []scenario {
 	return []scenario{
 		{CompanyMayak,
 			[]member{
-				{UserMayak, "+79990000001", "Анна Кузнецова", "Заместитель руководителя", false},
-				{UserMayakSigner, "+79990000006", "Иван Петров", "Руководитель", true},
+				{UserMayak, "+79990000001", "Анна Кузнецова", "Заместитель руководителя", representative},
+				{UserMayakSigner, "+79990000006", "Иван Петров", "Руководитель", fullAccess},
+				{UserMayakAccountant, "+79990000008", "Елена Бухгалтерова", "Главный бухгалтер", preparer},
 			},
 			domain.Company{INN: "7701000001", Name: "ООО «Пекарня Маяк»", LegalForm: "ООО", Activity: "Производство хлеба и розничная торговля", Region: "Москва", RegistrationDate: "2019-03-12", BusinessActive: true,
 				Financials: fin(ptr(rub(3_000_000)), ptr(rub(2_000_000)), ptr(rub(200_000))),
@@ -115,7 +127,7 @@ func scenarios() []scenario {
 					}}},
 			map[string]int64{ProdCreditUnsecured: 5_000_000, ProdCreditSecured: 10_000_000, ProdLineRevUnsec: 3_000_000, ProdOverdraft: 1_000_000, ProdCard: 500_000}},
 		{CompanyVektor,
-			[]member{{UserVektor, "+79990000002", "Виктор Векторов", "Директор", true}},
+			[]member{{UserVektor, "+79990000002", "Виктор Векторов", "Директор", fullAccess}},
 			domain.Company{INN: "7701000002", Name: "ООО «Вектор»", LegalForm: "ООО", Activity: "Оптовая торговля", Region: "Санкт-Петербург", RegistrationDate: "2016-09-01", BusinessActive: false,
 				Financials: fin(ptr(rub(1_800_000)), ptr(rub(1_200_000)), ptr(rub(100_000))),
 				Task: domain.FinancingTask{
@@ -130,7 +142,7 @@ func scenarios() []scenario {
 					}}},
 			map[string]int64{ProdCreditUnsecured: 2_000_000, ProdOverdraft: 500_000}},
 		{CompanyAnna,
-			[]member{{UserAnna, "+79990000003", "Анна Смирнова", "Индивидуальный предприниматель", true}},
+			[]member{{UserAnna, "+79990000003", "Анна Смирнова", "Индивидуальный предприниматель", fullAccess}},
 			domain.Company{INN: "770100000003", Name: "ИП Анна Смирнова", LegalForm: "ИП", Activity: "Услуги общественного питания", Region: "Казань", RegistrationDate: "2021-05-20", BusinessActive: true,
 				Financials: fin(ptr(rub(2_300_000)), nil, ptr(rub(100_000))),
 				Task: domain.FinancingTask{
@@ -146,8 +158,8 @@ func scenarios() []scenario {
 			map[string]int64{ProdCreditUnsecured: 3_000_000, ProdCard: 300_000}},
 		{CompanyVertikal,
 			[]member{
-				{UserVertikal, "+79990000004", "Мария Орлова", "Финансовый менеджер", false},
-				{UserVertikalSigner, "+79990000007", "Павел Громов", "Генеральный директор", true},
+				{UserVertikal, "+79990000004", "Мария Орлова", "Финансовый менеджер", representative},
+				{UserVertikalSigner, "+79990000007", "Павел Громов", "Генеральный директор", fullAccess},
 			},
 			domain.Company{INN: "7701000004", Name: "ООО «Вертикаль»", LegalForm: "ООО", Activity: "Строительство", Region: "Екатеринбург", RegistrationDate: "2014-11-03", BusinessActive: true,
 				Financials: fin(ptr(rub(5_000_000)), ptr(rub(3_400_000)), ptr(rub(300_000))),
@@ -163,7 +175,7 @@ func scenarios() []scenario {
 					}}},
 			map[string]int64{ProdCreditUnsecured: 12_000_000, ProdCreditSecured: 30_000_000, ProdLineRevSecured: 20_000_000}},
 		{CompanySezon,
-			[]member{{UserSezon, "+79990000005", "Сергей Сезонов", "Директор", true}},
+			[]member{{UserSezon, "+79990000005", "Сергей Сезонов", "Директор", fullAccess}},
 			domain.Company{INN: "7701000005", Name: "ООО «Сезон»", LegalForm: "ООО", Activity: "Сезонная торговля", Region: "Сочи", RegistrationDate: "2018-02-14", BusinessActive: true,
 				Financials: fin(ptr(rub(1_100_000)), ptr(rub(1_000_000)), ptr(rub(0))),
 				Task: domain.FinancingTask{
@@ -179,11 +191,23 @@ func scenarios() []scenario {
 }
 
 func Load(ctx context.Context, r port.Repos, hasher port.PasswordHasher) error {
-	if err := r.Policies.Upsert(ctx, Policy()); err != nil {
+	if _, err := r.Policies.Active(ctx); errors.Is(err, domain.ErrNotFound) {
+		if err := r.Policies.Upsert(ctx, Policy()); err != nil {
+			return err
+		}
+	} else if err != nil {
 		return err
 	}
 	for _, p := range Products() {
+		if _, err := r.Products.ByID(ctx, p.ID); err == nil {
+			continue
+		} else if !errors.Is(err, domain.ErrNotFound) {
+			return err
+		}
 		if err := r.Products.Upsert(ctx, p); err != nil {
+			return err
+		}
+		if err := r.Products.AppendVersion(ctx, domain.ProductVersion{Product: p, Note: "Исходная версия каталога"}); err != nil {
 			return err
 		}
 	}
@@ -198,7 +222,8 @@ func Load(ctx context.Context, r port.Repos, hasher port.PasswordHasher) error {
 		}
 		for _, m := range s.members {
 			if err := r.Users.Upsert(ctx, domain.User{ID: m.id, Phone: m.phone, PasswordHash: hash, Role: domain.RoleEntrepreneur,
-				FullName: m.fullName, Position: m.position, CompanyID: s.companyID, CanSign: m.canSign, Demo: true}); err != nil {
+				FullName: m.fullName, Position: m.position, CompanyID: s.companyID,
+				CanPrepare: m.grants.prepare, CanSubmit: m.grants.submit, CanAccept: m.grants.accept, CanSign: m.grants.sign, Demo: true}); err != nil {
 				return err
 			}
 		}
@@ -209,11 +234,16 @@ func Load(ctx context.Context, r port.Repos, hasher port.PasswordHasher) error {
 			}
 		}
 	}
-	for i, m := range []struct{ id, phone, name string }{
-		{UserManager1, "+79990000101", "Ирина Менеджерова"}, {UserManager2, "+79990000102", "Олег Консультантов"}} {
-		_ = i
+	for _, m := range []struct {
+		id, phone, name, position string
+		decide, policy            bool
+	}{
+		{UserManager1, "+79990000101", "Ирина Менеджерова", "Андеррайтер", true, false},
+		{UserManager2, "+79990000102", "Олег Консультантов", "Кредитный менеджер", false, false},
+		{UserManager3, "+79990000103", "Роман Рисков", "Риск-администратор", false, true},
+	} {
 		if err := r.Users.Upsert(ctx, domain.User{ID: m.id, Phone: m.phone, PasswordHash: hash, Role: domain.RoleManager,
-			FullName: m.name, Position: "Менеджер банка", Demo: true}); err != nil {
+			FullName: m.name, Position: m.position, CanDecide: m.decide, CanManagePolicy: m.policy, Demo: true}); err != nil {
 			return err
 		}
 	}
