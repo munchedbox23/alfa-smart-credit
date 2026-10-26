@@ -93,8 +93,8 @@ func (s *Service) requireConsent(ctx context.Context, u domain.User, in *Consent
 }
 
 const (
-	loginAttempts   = 8
-	loginIPAttempts = 40
+	loginAttempts   = 30
+	loginIPAttempts = 200
 	loginWindow     = 15 * time.Minute
 )
 

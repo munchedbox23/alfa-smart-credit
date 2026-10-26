@@ -136,7 +136,7 @@ func (s *Service) process(ctx context.Context, job domain.Job) error {
 		if err != nil {
 			return err
 		}
-		summary += "; опрошено внешних источников (демо): " + fmt.Sprint(n)
+		summary += "; опрошено внешних источников: " + fmt.Sprint(n)
 		versions["external"] = "simulated"
 	}
 	if err := s.endRun(ctx, run, domain.ProcSucceeded, summary, versions); err != nil {

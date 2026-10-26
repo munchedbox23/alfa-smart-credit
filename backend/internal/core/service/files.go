@@ -124,14 +124,14 @@ func (s *Service) Files(ctx context.Context, a Actor, appID string) ([]FileView,
 	if !fc.annuity {
 		scheduleReason = "Для лимитного продукта график платежей не формируется"
 	}
-	contractReason := ""
-	if !fc.accepted {
-		contractReason = "Договор появится после принятия условий"
+	contractTitle := "Проект кредитного договора"
+	if fc.signed {
+		contractTitle = "Кредитный договор"
 	}
 
 	return []FileView{
 		{Kind: FileTerms, Title: "Индивидуальные условия", FileName: fileName("Индивидуальные условия", n, "pdf"), ContentType: "application/pdf", Available: true},
-		{Kind: FileContract, Title: "Кредитный договор", FileName: fileName("Кредитный договор", n, "pdf"), ContentType: "application/pdf", Available: fc.accepted, Reason: contractReason},
+		{Kind: FileContract, Title: contractTitle, FileName: fileName("Кредитный договор", n, "pdf"), ContentType: "application/pdf", Available: true},
 		{Kind: FileSchedule, Title: "График платежей", FileName: fileName("График платежей", n, "pdf"), ContentType: "application/pdf", Available: fc.annuity, Reason: scheduleReason},
 		{Kind: FileScheduleCSV, Title: "График платежей (таблица)", FileName: fileName("График платежей", n, "csv"), ContentType: "text/csv; charset=utf-8", Available: fc.annuity, Reason: scheduleReason},
 	}, nil
@@ -154,9 +154,6 @@ func (s *Service) RenderFile(ctx context.Context, a Actor, appID, kind string) (
 		data, err := docgen.Offer(fc.doc)
 		return RenderedFile{Name: fileName("Индивидуальные условия", n, "pdf"), ContentType: "application/pdf", Data: data, Inline: true}, err
 	case FileContract:
-		if !fc.accepted {
-			return RenderedFile{}, domain.Conflict("contract_not_ready", "Договор появится после принятия условий")
-		}
 		data, err := docgen.Contract(fc.doc)
 		return RenderedFile{Name: fileName("Кредитный договор", n, "pdf"), ContentType: "application/pdf", Data: data, Inline: true}, err
 	case FileSchedule:

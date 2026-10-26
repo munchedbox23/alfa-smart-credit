@@ -18,7 +18,7 @@ func (s *Service) AcceptOffer(ctx context.Context, a Actor, in OfferActionInput)
 }
 
 func (s *Service) SignContract(ctx context.Context, a Actor, in OfferActionInput) (any, error) {
-	return s.disbStep(ctx, a, in, "sign", domain.DisbOfferAccepted, domain.DisbSigned, "CONTRACT_SIGNED", "Договор подписан (демо)")
+	return s.disbStep(ctx, a, in, "sign", domain.DisbOfferAccepted, domain.DisbSigned, "CONTRACT_SIGNED", "Договор подписан")
 }
 
 func (s *Service) disbStep(ctx context.Context, a Actor, in OfferActionInput, scope string,
@@ -158,10 +158,10 @@ func (s *Service) disburse(ctx context.Context, job domain.Job) error {
 			return err
 		}
 		if err := s.addEvent(ctx, r, domain.Event{ApplicationID: app.ID, Code: "FUNDS_DISBURSED_SIMULATED", AppVersion: app.Version,
-			ActorType: "SYSTEM", Message: "Выдача смоделирована: деньги «зачислены» на расчётный счёт (демо)"}); err != nil {
+			ActorType: "SYSTEM", Message: "Выдача смоделирована: деньги «зачислены» на расчётный счёт"}); err != nil {
 			return err
 		}
-		return s.notifyCompany(ctx, r, app.CompanyID, "", notice{Kind: NotifDisbursed, Title: "Деньги зачислены (демо)",
+		return s.notifyCompany(ctx, r, app.CompanyID, "", notice{Kind: NotifDisbursed, Title: "Деньги зачислены",
 			Body: "Заявка " + appRef(app, "") + ": выдача смоделирована на расчётный счёт.", Link: clientLink(app.ID), Important: true, AppID: app.ID}, nil)
 	})
 }

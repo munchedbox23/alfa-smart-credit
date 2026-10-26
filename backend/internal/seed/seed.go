@@ -229,7 +229,7 @@ func Load(ctx context.Context, r port.Repos, hasher port.PasswordHasher) error {
 		}
 		for pid, lim := range s.limits {
 			if err := r.Offers.Upsert(ctx, domain.Offer{CompanyID: s.companyID, ProductID: pid, PersonalLimit: rub(lim),
-				Note: "Предварительный лимит по данным банка (демо)"}); err != nil {
+				Note: "Предварительный лимит по данным банка"}); err != nil {
 				return err
 			}
 		}

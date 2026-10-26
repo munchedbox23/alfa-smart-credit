@@ -218,6 +218,10 @@ func (s *Service) Decide(ctx context.Context, a Actor, in DecideInput) (any, err
 					offered = alt
 				}
 			}
+			if offered.Secured && len([]rune(strings.TrimSpace(in.InternalComment))) < minJustification {
+				errs = append(errs, domain.FieldError{Field: "internal_comment", Code: "collateral_check_required",
+					Message: "Для продукта с залогом опишите, как проверено обеспечение (не короче 10 символов): оценки залога банком в системе нет"})
+			}
 			if in.Amount == nil || in.TermMonths == nil {
 				errs = append(errs, domain.FieldError{Field: "approved_terms", Code: "required", Message: "Укажите сумму и срок"})
 			} else {
@@ -436,7 +440,7 @@ func (s *Service) notifyDecision(ctx context.Context, r port.Repos, app domain.A
 	case isCounter(app, f.Terms):
 		n.Kind, n.Title, n.Body = NotifCounter, "Банк предлагает другие условия", "Заявка "+appRef(app, "")+": сумма или срок изменились. Объяснение — в карточке заявки."
 	default:
-		n.Kind, n.Title, n.Body = NotifApproved, "Заявка одобрена", "Заявка "+appRef(app, "")+": условия готовы, проверьте и подпишите предложение."
+		n.Kind, n.Title, n.Body = NotifApproved, "Заявка одобрена", "Заявка "+appRef(app, "")+": условия готовы. Подписать договор может сотрудник с правом подписи, остальные передают ему предложение."
 	}
 	return s.notifyCompany(ctx, r, app.CompanyID, "", n, nil)
 }

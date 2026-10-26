@@ -73,7 +73,7 @@ func (m Mock) Check(_ context.Context, snap domain.Snapshot) ([]domain.ExternalC
 		}
 	}
 
-	reg := domain.ExternalCheck{Source: domain.SourceRegistry, Title: registry + " (демо)", Simulated: true, CheckedAt: now,
+	reg := domain.ExternalCheck{Source: domain.SourceRegistry, Title: registry, Simulated: true, CheckedAt: now,
 		Status: domain.ExternalOK, Summary: "Компания действует, сведения о регистрации найдены",
 		Facts: []domain.ExternalFact{
 			{Label: "Наименование", Value: c.Name},
@@ -83,7 +83,7 @@ func (m Mock) Check(_ context.Context, snap domain.Snapshot) ([]domain.ExternalC
 			{Label: "Основной вид деятельности", Value: okved},
 			{Label: "Регион", Value: c.Region},
 		}}
-	fns := domain.ExternalCheck{Source: domain.SourceFNS, Title: "ФНС «Прозрачный бизнес» (демо)", Simulated: true, CheckedAt: now,
+	fns := domain.ExternalCheck{Source: domain.SourceFNS, Title: "ФНС «Прозрачный бизнес»", Simulated: true, CheckedAt: now,
 		Status: domain.ExternalOK, Summary: "Признаков риска в открытых сведениях не найдено",
 		Facts: []domain.ExternalFact{
 			{Label: "Недостоверность сведений об адресе", Value: "нет"},
@@ -97,7 +97,7 @@ func (m Mock) Check(_ context.Context, snap domain.Snapshot) ([]domain.ExternalC
 		fns.Facts = append(fns.Facts, domain.ExternalFact{Label: "Налоговая отчётность", Value: "не сдавалась последние 12 месяцев"})
 	}
 
-	bki := domain.ExternalCheck{Source: domain.SourceBureau, Title: "БКИ (демо)", Simulated: true, CheckedAt: now,
+	bki := domain.ExternalCheck{Source: domain.SourceBureau, Title: "БКИ", Simulated: true, CheckedAt: now,
 		Status: domain.ExternalOK, Summary: "Кредитная история положительная",
 		Facts: []domain.ExternalFact{{Label: "Просрочки за 24 месяца", Value: "нет"}}}
 	if debt := c.Financials.KnownMonthlyDebtPayment; debt != nil && *debt > 0 {

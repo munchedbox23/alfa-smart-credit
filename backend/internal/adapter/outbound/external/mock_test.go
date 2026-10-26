@@ -31,7 +31,7 @@ func TestHealthyCompanyPassesAllThreeSources(t *testing.T) {
 		t.Fatalf("%v %v", got, err)
 	}
 	for _, c := range got {
-		if c.Status != domain.ExternalOK || !c.Simulated || !strings.Contains(c.Title, "демо") || len(c.Facts) == 0 {
+		if c.Status != domain.ExternalOK || !c.Simulated || len(c.Facts) == 0 {
 			t.Fatalf("check = %+v", c)
 		}
 	}

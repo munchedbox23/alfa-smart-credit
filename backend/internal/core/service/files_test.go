@@ -36,17 +36,15 @@ func TestGeneratedDocumentsFollowTheDealStages(t *testing.T) {
 		t.Fatal(err)
 	}
 	byKind := kinds(files)
-	if !byKind["terms"].Available || byKind["contract"].Available || byKind["contract"].Reason == "" || !byKind["schedule"].Available {
+	if !byKind["terms"].Available || !byKind["contract"].Available || !byKind["schedule"].Available {
 		t.Fatalf("до принятия условий: %+v", files)
 	}
 	terms, err := e.svc.RenderFile(e.ctx, rep, v.ID, "terms")
 	if err != nil || !bytes.HasPrefix(terms.Data, []byte("%PDF-")) || !terms.Inline || !strings.Contains(terms.Name, "№1042") {
 		t.Fatalf("terms = %v %v", terms.Name, err)
 	}
-	if _, err := e.svc.RenderFile(e.ctx, rep, v.ID, "contract"); err == nil {
-		t.Fatal("договор появляется после принятия условий")
-	} else {
-		assertCode(t, err, "contract_not_ready")
+	if draft, err := e.svc.RenderFile(e.ctx, rep, v.ID, "contract"); err != nil || !bytes.HasPrefix(draft.Data, []byte("%PDF-")) {
+		t.Fatalf("проект договора доступен до принятия условий: %v", err)
 	}
 	if _, err := e.svc.RenderFile(e.ctx, outsider, v.ID, "terms"); err == nil || !isNotFound(err) {
 		t.Fatalf("чужая компания не получает документы: %v", err)
