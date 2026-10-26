@@ -49,7 +49,24 @@ services:
       ASSISTANT_TIMEOUT_SECONDS: ${ASSISTANT_TIMEOUT_SECONDS:-30}
       AUTO_MIGRATE: "true"
       SEED_DEMO: "true"
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_FROM: ${SMTP_FROM:-kabinet@alfa-demo.local}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_STARTTLS: ${SMTP_STARTTLS:-false}
+      PUBLIC_URL: ${PUBLIC_URL:-http://localhost:8081}
     mem_limit: 512m
+
+  # Почтовый перехватчик для демонстрации писем: docker compose --profile mail up -d
+  # затем запускайте backend с SMTP_HOST=mailpit SMTP_PORT=1025; письма — http://localhost:8025
+  mailpit:
+    profiles: ["mail"]
+    image: axllent/mailpit:v1.21.8
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8025:8025"
+    mem_limit: 128m
 
   frontend:
     build: ./frontend
