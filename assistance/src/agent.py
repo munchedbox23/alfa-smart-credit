@@ -15,6 +15,7 @@ from mcp.shared.exceptions import McpError
 from pydantic import ValidationError
 
 from assistance.config import Settings, business_today
+from assistance.evidence import Evidence
 from assistance.guard import REFUSAL, RULE_BREACH, abuse_attempt, confine_reply, override_attempt
 from assistance.mock_services import get_client
 from assistance.schemas import CreditRequest
@@ -80,6 +81,7 @@ class Reply:
     session_id: str
     tool_calls: list[str]
     source: str = "mock"
+    evidence: dict | None = None
 
 
 @asynccontextmanager
@@ -267,8 +269,11 @@ class Assistant:
         its own pool and closes it from `close`.
         """
         self.settings = settings
+        key = settings.llm_api_key.get_secret_value().strip()
         self.client = client or httpx.AsyncClient(
-            base_url=str(settings.llama_url).rstrip("/"), timeout=settings.timeout_seconds
+            base_url=str(settings.llama_url).rstrip("/"),
+            timeout=settings.timeout_seconds,
+            headers={"Authorization": f"Bearer {key}"} if key else None,
         )
         self.sessions: dict[str, SessionState] = {}
         self.inference_lock = asyncio.Lock()
@@ -370,7 +375,7 @@ class Assistant:
             # A break-in request or an instruction override never calls the model.
             get_client(user_id)
             text = RULE_BREACH if abuse_attempt(message) else REFUSAL
-            return Reply(text, session_id, [])
+            return Reply(text, session_id, [], evidence=Evidence(self.settings.model).build())
         state = self._session(session_id, user_id)
         try:
             async with asyncio.timeout(self.settings.timeout_seconds):
@@ -457,7 +462,7 @@ class Assistant:
             httpx.HTTPError: If llama-server cannot be reached or rejects the request
         """
         response = await self.client.post(
-            "/v1/chat/completions",
+            self.settings.llm_chat_path,
             json={
                 "model": self.settings.model,
                 "messages": messages,
@@ -511,7 +516,13 @@ class Assistant:
             raise AssistantError("llama-server вернул несовместимый ответ.") from error
         return {"role": "assistant", "content": content or "", "tool_calls": calls}
 
-    async def _execute(self, session: ClientSession, state: SessionState, call: dict) -> dict:
+    async def _execute(
+        self,
+        session: ClientSession,
+        state: SessionState,
+        call: dict,
+        evidence: Evidence | None = None,
+    ) -> dict:
         """
         Validate one patch and invoke the named tool on the fixed MCP connection.
 
@@ -572,6 +583,8 @@ class Assistant:
         if not isinstance(payload, dict) or payload.get("source") != "mock":
             raise AssistantError("MCP вернул результат без ожидаемого источника mock.")
         state.request = request
+        if evidence is not None:
+            evidence.add(payload)
         logger.info("Tool completed: %s source=mock status=%s", name, payload.get("status"))
         return tool_context(payload)
 
@@ -590,6 +603,7 @@ class Assistant:
         """
         current: list[dict] = [{"role": "user", "content": message}]
         executed: list[str] = []
+        evidence = Evidence(self.settings.model)
         async with connect_tools(state.user_id, self.settings) as session:
             available = await session.list_tools()
             tools = [
@@ -623,13 +637,13 @@ class Assistant:
                         if self.settings.history_turns
                         else []
                     )
-                    return Reply(text, session_id, executed)
+                    return Reply(text, session_id, executed, evidence=evidence.build())
                 if len(executed) + len(calls) > self.settings.max_tool_calls:
                     raise AssistantError("Достигнут лимит вызовов инструментов. Уточните запрос.")
                 current.append(answer)
                 for call in calls:
                     name = call.get("function", {}).get("name", "unknown")
-                    payload = await self._execute(session, state, call)
+                    payload = await self._execute(session, state, call, evidence)
                     executed.append(name)
                     current.append(
                         {

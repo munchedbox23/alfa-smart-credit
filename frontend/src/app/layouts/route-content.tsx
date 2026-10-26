@@ -7,12 +7,13 @@ import { PageLoader } from "@shared/ui";
 export function RouteContent() {
   const navigation = useNavigation();
 
+  if (navigation.state !== "idle") {
+    return <PageLoader />;
+  }
+
   return (
-    <>
-      {navigation.state !== "idle" && <PageLoader />}
-      <Suspense fallback={<PageLoader />}>
-        <Outlet />
-      </Suspense>
-    </>
+    <Suspense fallback={<PageLoader />}>
+      <Outlet />
+    </Suspense>
   );
 }

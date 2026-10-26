@@ -434,3 +434,50 @@ async def test_missing_or_wrong_mcp_key_does_not_reach_the_model(token: str) -> 
         assert requests == []
     finally:
         await assistant.close()
+
+
+@pytest.mark.asyncio
+async def test_provider_key_and_chat_path_are_configurable() -> None:
+    from assistance.config import Settings
+
+    settings = Settings(
+        _env_file=None, llm_api_key="provider-secret", llm_chat_path="/chat/completions"
+    )
+    assistant = Assistant(settings)
+    try:
+        assert assistant.client.headers["Authorization"] == "Bearer provider-secret"
+        assert "provider-secret" not in repr(settings)
+    finally:
+        await assistant.close()
+
+    seen: list[httpx.Request] = []
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(
+            200,
+            json={
+                "choices": [
+                    {"message": {"role": "assistant", "content": "ok"}, "finish_reason": "stop"}
+                ]
+            },
+        )
+
+    client = httpx.AsyncClient(base_url="http://llm.test", transport=httpx.MockTransport(respond))
+    custom = Assistant(settings, client)
+    try:
+        await custom._generate([{"role": "user", "content": "hi"}], [])
+        assert seen[0].url.path == "/chat/completions"
+    finally:
+        await custom.close()
+
+
+@pytest.mark.asyncio
+async def test_no_key_means_no_authorization_header() -> None:
+    from assistance.config import Settings
+
+    assistant = Assistant(Settings(_env_file=None))
+    try:
+        assert "Authorization" not in assistant.client.headers
+    finally:
+        await assistant.close()

@@ -8,18 +8,29 @@ interface IProps {
   user: ISessionUser;
 }
 
+function resolveTitle(user: ISessionUser) {
+  const { access } = COMPANY_COPY;
+
+  if (user.canSign) {
+    return access.signerTitle;
+  }
+
+  return user.canSubmit ? access.representativeTitle : access.preparerTitle;
+}
+
 export function AccessCard(props: IProps) {
   const { user } = props;
   const { access } = COMPANY_COPY;
   const rights = [
-    { title: access.submit, allowed: true },
-    { title: access.respond, allowed: true },
+    { title: access.prepare, allowed: user.canPrepare },
+    { title: access.submit, allowed: user.canSubmit },
+    { title: access.respond, allowed: user.canSubmit },
     { title: access.sign, allowed: user.canSign },
   ];
 
   return (
     <AccessBox>
-      <AccessTitle>{user.canSign ? access.signerTitle : access.representativeTitle}</AccessTitle>
+      <AccessTitle>{resolveTitle(user)}</AccessTitle>
       <Person>
         <span>{user.fullName}</span>
         <span>{user.position}</span>

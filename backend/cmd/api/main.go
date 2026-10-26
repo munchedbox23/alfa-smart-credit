@@ -14,6 +14,8 @@ import (
 	"github.com/munchedbox23/alfa-smart-credit/backend/internal/adapter/inbound/httpapi"
 	"github.com/munchedbox23/alfa-smart-credit/backend/internal/adapter/inbound/worker"
 	"github.com/munchedbox23/alfa-smart-credit/backend/internal/adapter/outbound/assistant"
+	"github.com/munchedbox23/alfa-smart-credit/backend/internal/adapter/outbound/external"
+	"github.com/munchedbox23/alfa-smart-credit/backend/internal/adapter/outbound/mail"
 	"github.com/munchedbox23/alfa-smart-credit/backend/internal/adapter/outbound/memory"
 	"github.com/munchedbox23/alfa-smart-credit/backend/internal/adapter/outbound/mlclient"
 	"github.com/munchedbox23/alfa-smart-credit/backend/internal/adapter/outbound/postgres"
@@ -84,11 +86,31 @@ func run() error {
 		}
 		log.Info("ml service configured", "base_url", cfg.MLBaseURL, "scoring", scorer != nil)
 	}
+	var assistantClient port.Assistant = assistant.Stub{}
+	if cfg.AssistantBaseURL != "" {
+		assistantClient, err = assistant.NewHTTP(cfg.AssistantBaseURL, cfg.AssistantTimeout)
+		if err != nil {
+			return err
+		}
+		log.Info("assistant: connected to configured HTTP service")
+	} else {
+		log.Info("assistant: local demo fallback")
+	}
 
+	hub := system.NewHub()
+	var mailer port.Mailer
+	if cfg.SMTPHost != "" {
+		mailer = mail.SMTP{Host: cfg.SMTPHost, Port: cfg.SMTPPort, From: cfg.SMTPFrom, Username: cfg.SMTPUsername, Password: cfg.SMTPPassword, StartTLS: cfg.SMTPStartTLS}
+		log.Info("mail: SMTP configured", "host", cfg.SMTPHost, "port", cfg.SMTPPort)
+	} else {
+		log.Info("mail: disabled (SMTP_HOST is empty)")
+	}
 	svc := service.New(service.Deps{
 		Store: store, Clock: system.Clock{}, IDs: system.UUID{}, Hasher: hasher, Tokens: system.Tokens{},
-		Scorer: scorer, Assistant: assistant.Stub{}, Recommender: recommender,
-	}, service.Config{AssessmentMode: cfg.AssessmentMode, MaxAttempts: cfg.MaxAttempts, SessionTTL: cfg.SessionTTL, RememberTTL: cfg.RememberTTL})
+		Scorer: scorer, Assistant: assistantClient, Recommender: recommender,
+		Limiter: system.NewRateLimiter(), Bus: hub, Mailer: mailer, DemoScenarios: seed.DemoScenarios(), External: external.Mock{Clock: system.Clock{}},
+	}, service.Config{AssessmentMode: cfg.AssessmentMode, MaxAttempts: cfg.MaxAttempts, SessionTTL: cfg.SessionTTL, RememberTTL: cfg.RememberTTL,
+		MailEnabled: mailer != nil, PublicURL: cfg.PublicURL})
 
 	if cfg.RunWorker {
 		w := &worker.Worker{Svc: svc, Interval: cfg.PollInterval, Log: log}
@@ -97,7 +119,7 @@ func run() error {
 	srv := &http.Server{
 		Addr: cfg.HTTPAddr,
 		Handler: httpapi.NewRouter(httpapi.Deps{Svc: svc, Store: store, Log: log, AllowedOrigin: cfg.AllowedOrigin,
-			OpenAPI: api.OpenAPI, Clock: system.Clock{}}),
+			OpenAPI: api.OpenAPI, Clock: system.Clock{}, Events: hub}),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 	errCh := make(chan error, 1)

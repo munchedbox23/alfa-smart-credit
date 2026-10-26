@@ -1,4 +1,5 @@
 import { describeAccess, useSession } from "@entities/session";
+import { NotificationCenter } from "@features/notification-center";
 import { UiIcon } from "@shared/assets";
 import { AssistantMark, BrandLogo } from "@shared/ui";
 
@@ -36,6 +37,7 @@ export function CabinetHeader(props: IProps) {
           <AssistantMark />
           <AssistantLabel>Бизнес-ассистент</AssistantLabel>
         </AssistantLauncher>
+        <NotificationCenter audience="client" />
         {user && (
           <Account>
             <AccountCompany>{user.companyName}</AccountCompany>

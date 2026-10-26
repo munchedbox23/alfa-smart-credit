@@ -1,12 +1,12 @@
 import { useState } from "react";
 
 import type { ICreditApplication } from "@entities/credit-application";
+import { GeneratedFiles } from "@features/application-files";
 import { formatMoney, formatMonths, formatRubles } from "@shared/lib";
 import { ActionButton, CheckField } from "@shared/ui";
 
 import { OFFER_COPY } from "../constants";
 import { useSignOffer } from "../model";
-import { OfferDocuments } from "./offer-documents";
 import {
   Alert,
   Confirmations,
@@ -22,11 +22,10 @@ import {
 
 interface IProps {
   application: ICreditApplication;
-  companyName?: string;
 }
 
 export function SigningPanel(props: IProps) {
-  const { application, companyName } = props;
+  const { application } = props;
   const { signing } = OFFER_COPY;
   const [reviewed, setReviewed] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
@@ -61,7 +60,7 @@ export function SigningPanel(props: IProps) {
           .
         </Differs>
       )}
-      <OfferDocuments application={application} companyName={companyName} />
+      <GeneratedFiles applicationId={application.id} />
       <Confirmations>
         <CheckField
           label={signing.termsReviewed}

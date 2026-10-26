@@ -18,11 +18,16 @@ MODEL_ID = "approval-logreg-demo"
 MODEL_VERSION = "2026.10.26"
 ASSESSMENT_TYPE = "APPROVAL_PROBABILITY"
 BINARY_FEATURES = {"secured", "legal_form_ip"}
+STOP_FACTOR_CAP = 0.05
 SCORE_MEANING = "Вероятность одобрения банком заявки на запрошенных условиях, от 0 до 1"
 LIMITATIONS = [
     "Демонстрационная модель: логистическая регрессия на 50 синтетических заявках",
     "Оценка не является кредитным решением и не заменяет проверку правилами банка",
 ]
+
+
+def has_stop_factor(f: Features) -> bool:
+    return f.current_overdue or not f.business_active
 
 
 @dataclass(frozen=True)
@@ -66,7 +71,9 @@ class ApprovalModel:
 
     def predict_proba(self, f: Features) -> float:
         p = self.pipeline.predict_proba(np.array([feature_vector(f)]))[0, 1]
-        return float(min(max(p, 0.0), 1.0))
+        p = float(min(max(p, 0.0), 1.0))
+        # The bank declines these cases whatever the cash flow, so the model must not argue.
+        return min(p, STOP_FACTOR_CAP) if has_stop_factor(f) else p
 
     def contributions(self, f: Features) -> list[tuple[str, float]]:
         """Per-feature contribution to the logit, largest absolute first."""
@@ -80,6 +87,8 @@ class ApprovalModel:
     def findings(self, f: Features, limit: int = 3) -> list[str]:
         """Human-readable drivers for the client card and the manager."""
         out: list[str] = []
+        if has_stop_factor(f):
+            out.append(f"Стоп-фактор банка: вероятность не выше {STOP_FACTOR_CAP:.0%}")
         cov = coverage_ratio(f)
         if cov is not None:
             out.append(f"Покрытие платежа свободным денежным потоком: {cov:.2f}")
@@ -110,7 +119,34 @@ class ApprovalModel:
             out.append(f"{label[0].upper()}{label[1:]} {direction} вероятность")
         return out[: limit + 1]
 
+    @staticmethod
+    def missing_data_findings(f: Features) -> list[str]:
+        out = ["Оценка не рассчитана: не хватает финансовых сведений для покрытия платежа"]
+        if f.current_overdue:
+            out.append("Есть текущая просрочка: банк откажет независимо от потока")
+        if not f.business_active:
+            out.append("Бизнес не ведёт деятельность: банк откажет независимо от потока")
+        return out
+
     def assess(self, req: AssessmentRequest) -> AssessmentResponse:
+        f = req.features
+        if coverage_ratio(f) is None:
+            # Without the full cash-flow picture a number would only look precise.
+            return AssessmentResponse(
+                analysis_run_id=req.analysis_run_id,
+                application_id=req.application_id,
+                application_version=req.application_version,
+                input_snapshot_id=req.input_snapshot_id,
+                model_id=MODEL_ID,
+                model_version=MODEL_VERSION,
+                assessment_type=ASSESSMENT_TYPE,
+                score=None,
+                score_meaning=SCORE_MEANING,
+                findings=self.missing_data_findings(f),
+                missing_fields=list(f.missing_financial_fields),
+                recommendation="NEEDS_DATA",
+                limitations=list(LIMITATIONS),
+            )
         score = self.predict_proba(req.features)
         if score >= 0.7:
             rec = "LIKELY_APPROVE"

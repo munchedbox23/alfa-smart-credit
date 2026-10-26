@@ -36,7 +36,18 @@ async def test_api_uses_same_agent_and_reports_mock_source(message: str) -> None
             assert len((await client.get("/demo-clients")).json()["items"]) == 7
             reply = await client.post("/chat", json={"user_id": MAYAK, "message": message})
             assert reply.status_code == 200
-            assert reply.json() == {
+            body = reply.json()
+            assert body.pop("evidence") == {
+                "versions": {
+                    "assistant_model": "qwen3-4b",
+                    "catalog": "demo-catalog-2026-10",
+                    "rules": "mock-rules-1",
+                },
+                "facts": [],
+                "reasons": [],
+                "actions": [],
+            }
+            assert body == {
                 "reply": "Здравствуйте",
                 "session_id": MAYAK,
                 "source": "mock",

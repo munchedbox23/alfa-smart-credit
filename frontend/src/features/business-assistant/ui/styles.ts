@@ -166,3 +166,85 @@ export const Typing = styled.p`
   font-size: 13px;
   line-height: 16px;
 `;
+
+export const ClearButton = styled.button`
+  margin-left: auto;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--cabinet-muted);
+  font-size: 13px;
+  line-height: 16px;
+  cursor: pointer;
+
+  &:disabled {
+    cursor: progress;
+    opacity: 0.6;
+  }
+
+  &:hover:not(:disabled) {
+    background: var(--cabinet-bg);
+    color: var(--cabinet-text);
+  }
+`;
+
+const EVIDENCE_TAGS = {
+  bank_data: "var(--cabinet-tone-mint)",
+  client_input: "var(--cabinet-tone-peach)",
+  bank_rules: "var(--cabinet-tone-lilac)",
+} as const;
+
+export const EvidenceWrap = styled.div`
+  display: grid;
+  gap: 12px;
+  margin-top: 12px;
+`;
+
+export const EvidenceSummary = styled.summary`
+  color: var(--cabinet-accent);
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 18px;
+`;
+
+export const EvidenceNote = styled.p`
+  margin-top: 8px;
+  color: var(--cabinet-muted);
+  font-size: 12px;
+  line-height: 16px;
+`;
+
+export const EvidenceFacts = styled.ul`
+  display: grid;
+  gap: 8px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+`;
+
+export const EvidenceFact = styled.li`
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  align-items: baseline;
+  justify-content: space-between;
+  font-size: 13px;
+  line-height: 18px;
+`;
+
+export const EvidenceTag = styled.span<{ $kind: keyof typeof EVIDENCE_TAGS }>`
+  padding: 1px 8px;
+  border-radius: 8px;
+  background: ${({ $kind }) => EVIDENCE_TAGS[$kind]};
+  color: var(--cabinet-text);
+  font-size: 11px;
+  line-height: 16px;
+  white-space: nowrap;
+`;
+
+export const EvidenceActions = styled.div`
+  display: grid;
+  gap: 8px;
+`;

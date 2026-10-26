@@ -1,9 +1,15 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 
 import { Navigate, useParams } from "react-router-dom";
 
-import { type ICreditApplication, useApplication } from "@entities/credit-application";
-import { useSession } from "@entities/session";
+import {
+  type ICreditApplication,
+  describeNextStep,
+  useApplication,
+} from "@entities/credit-application";
+import { type ISessionUser, useSession } from "@entities/session";
+import { ApplicationChat } from "@features/application-chat";
+import { DOSSIER_COPY, DossierDocuments } from "@features/dossier-documents";
 import { ApiError } from "@shared/api";
 import { CABINET_PATHS } from "@shared/routes";
 import { ActionButton, ActionLink, PageLoader } from "@shared/ui";
@@ -12,12 +18,13 @@ import { DETAILS_COPY } from "../constants";
 import { FailureView } from "./failure-view";
 import { InformationView } from "./information-view";
 import { IssuedView } from "./issued-view";
+import { NextStepCard } from "./next-step-card";
 import { OfferView } from "./offer-view";
 import { ProcessingView, type ReadyKind } from "./processing-view";
 import { RejectedView } from "./rejected-view";
 import { ReviewView } from "./review-view";
 import { SigningView } from "./signing-view";
-import { Muted, Page } from "./styles";
+import { DocumentsCard, DocumentsTitle, Muted, Page, Stacked } from "./styles";
 
 const NOT_FOUND = 404;
 
@@ -47,20 +54,17 @@ export function ApplicationDetailsPage() {
   const application = query.data;
   const [wasProcessing, setWasProcessing] = useState(false);
   const [acknowledged, setAcknowledged] = useState(false);
-  const previous = useRef<ICreditApplication | undefined>(undefined);
+  const [wasWaiting, setWasWaiting] = useState(false);
+  const isWaiting = application ? isProcessing(application) : false;
 
-  useEffect(() => {
-    if (
-      application &&
-      previous.current &&
-      isProcessing(previous.current) &&
-      !isProcessing(application)
-    ) {
+  if (isWaiting !== wasWaiting) {
+    setWasWaiting(isWaiting);
+
+    if (wasWaiting && !isWaiting) {
       setWasProcessing(true);
       setAcknowledged(false);
     }
-    previous.current = application;
-  }, [application]);
+  }
 
   if (!user) {
     return null;
@@ -126,6 +130,30 @@ export function ApplicationDetailsPage() {
     );
   }
 
+  const view = renderView(application, user, refresh);
+
+  return (
+    view && (
+      <Stacked>
+        <NextStepCard step={describeNextStep(application)} />
+        {view}
+        <DocumentsCard>
+          <DocumentsTitle>{DOSSIER_COPY.title}</DocumentsTitle>
+          <DossierDocuments
+            applicationId={application.id}
+            canUpload={
+              user.canPrepare &&
+              ["WAITING_FOR_CLIENT", "MANUAL_REVIEW"].includes(application.status)
+            }
+          />
+        </DocumentsCard>
+        <ApplicationChat applicationId={application.id} perspective="client" />
+      </Stacked>
+    )
+  );
+}
+
+function renderView(application: ICreditApplication, user: ISessionUser, refresh: () => void) {
   switch (application.status) {
     case "MANUAL_REVIEW":
       return <ReviewView application={application} />;
@@ -141,7 +169,7 @@ export function ApplicationDetailsPage() {
       }
 
       return user.canSign ? (
-        <SigningView application={application} user={user} />
+        <SigningView application={application} />
       ) : (
         <OfferView application={application} onRefresh={refresh} />
       );

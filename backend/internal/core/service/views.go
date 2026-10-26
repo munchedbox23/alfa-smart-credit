@@ -5,6 +5,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/munchedbox23/alfa-smart-credit/backend/internal/core/decision"
 	"github.com/munchedbox23/alfa-smart-credit/backend/internal/core/domain"
 	"github.com/munchedbox23/alfa-smart-credit/backend/internal/core/port"
 	"github.com/munchedbox23/alfa-smart-credit/backend/internal/money"
@@ -22,7 +23,13 @@ type CompanyView struct {
 }
 
 type Permissions struct {
-	CanSign bool `json:"can_sign"`
+	CanPrepare bool `json:"can_prepare"`
+	CanSubmit  bool `json:"can_submit"`
+	CanAccept  bool `json:"can_accept"`
+	CanSign    bool `json:"can_sign"`
+
+	CanDecide       bool `json:"can_decide"`
+	CanManagePolicy bool `json:"can_manage_policy"`
 }
 
 type UserView struct {
@@ -47,7 +54,8 @@ func companyView(c domain.Company, withFinancials bool) *CompanyView {
 
 func (s *Service) userView(ctx context.Context, r port.Repos, u domain.User) (UserView, error) {
 	v := UserView{ID: u.ID, Role: u.Role, FullName: u.FullName, Position: u.Position, Phone: u.Phone,
-		Permissions: Permissions{CanSign: u.CanSign}}
+		Permissions: Permissions{CanPrepare: u.CanPrepare, CanSubmit: u.CanSubmit, CanAccept: u.CanAccept, CanSign: u.CanSign,
+			CanDecide: u.CanDecide, CanManagePolicy: u.CanManagePolicy}}
 	if u.CompanyID != "" {
 		c, err := r.Companies.ByID(ctx, u.CompanyID)
 		if err != nil {
@@ -342,6 +350,7 @@ type DecisionView struct {
 	InternalComment string   `json:"internal_comment,omitempty"`
 	DecidedBy       string   `json:"decided_by,omitempty"`
 	PolicyVersion   string   `json:"policy_version,omitempty"`
+	Override        bool     `json:"override,omitempty"`
 }
 
 type PersonRef struct {
@@ -356,6 +365,24 @@ type HandOffView struct {
 	At     time.Time `json:"at"`
 }
 
+type ScheduleRowView struct {
+	Number    int           `json:"number"`
+	Date      time.Time     `json:"date"`
+	Payment   money.Kopecks `json:"payment"`
+	Principal money.Kopecks `json:"principal"`
+	Interest  money.Kopecks `json:"interest"`
+	Balance   money.Kopecks `json:"balance"`
+}
+
+type SchedulePreview struct {
+	NextPaymentDate time.Time         `json:"next_payment_date"`
+	MonthlyPayment  money.Kopecks     `json:"monthly_payment"`
+	TotalPayment    money.Kopecks     `json:"total_payment"`
+	Overpayment     money.Kopecks     `json:"overpayment"`
+	Months          int               `json:"months"`
+	Rows            []ScheduleRowView `json:"rows"`
+}
+
 type DisbursementView struct {
 	Status      domain.DisbursementStatus `json:"status"`
 	Terms       domain.ApprovedTerms      `json:"terms"`
@@ -365,6 +392,7 @@ type DisbursementView struct {
 	DisbursedAt *time.Time                `json:"disbursed_at,omitempty"`
 	HandOff     *HandOffView              `json:"hand_off,omitempty"`
 	SignedBy    *PersonRef                `json:"signed_by,omitempty"`
+	Schedule    *SchedulePreview          `json:"schedule,omitempty"`
 }
 
 type StageRunView struct {
@@ -393,6 +421,16 @@ type CheckView struct {
 	Current             bool               `json:"current"`
 }
 
+type ExternalCheckView struct {
+	Source    domain.ExternalSource `json:"source"`
+	Status    domain.ExternalStatus `json:"status"`
+	Title     string                `json:"title"`
+	Summary   string                `json:"summary"`
+	Facts     []domain.ExternalFact `json:"facts"`
+	Simulated bool                  `json:"simulated"`
+	CheckedAt time.Time             `json:"checked_at"`
+}
+
 type AssessmentView struct {
 	AnalysisRunID  string    `json:"analysis_run_id"`
 	Mode           string    `json:"mode"`
@@ -403,6 +441,7 @@ type AssessmentView struct {
 	AssessmentType string    `json:"assessment_type,omitempty"`
 	Score          *float64  `json:"score"`
 	ScoreMeaning   string    `json:"score_meaning,omitempty"`
+	Recommendation string    `json:"recommendation,omitempty"`
 	Findings       []string  `json:"findings"`
 	MissingFields  []string  `json:"missing_fields"`
 	Limitations    []string  `json:"limitations"`
@@ -417,18 +456,38 @@ type CoverageView struct {
 }
 
 type InternalView struct {
-	Company           *CompanyView      `json:"company"`
-	Financials        domain.Financials `json:"financials"`
-	AssignedManagerID string            `json:"assigned_manager_id,omitempty"`
-	ManualRouteLocked bool              `json:"manual_route_locked"`
-	ManualRouteReason string            `json:"manual_route_reason,omitempty"`
-	ApprovalBlockers  []string          `json:"approval_blockers"`
-	Stages            []StageRunView    `json:"stages"`
-	Checks            []CheckView       `json:"checks"`
-	Assessments       []AssessmentView  `json:"assessments"`
-	InfoRequests      []InfoRequestView `json:"info_requests"`
-	InputSnapshotID   string            `json:"input_snapshot_id"`
-	Coverage          *CoverageView     `json:"coverage,omitempty"`
+	Company           *CompanyView        `json:"company"`
+	Financials        domain.Financials   `json:"financials"`
+	AssignedManagerID string              `json:"assigned_manager_id,omitempty"`
+	ManualRouteLocked bool                `json:"manual_route_locked"`
+	ManualRouteReason string              `json:"manual_route_reason,omitempty"`
+	ApprovalBlockers  []string            `json:"approval_blockers"`
+	Stages            []StageRunView      `json:"stages"`
+	Checks            []CheckView         `json:"checks"`
+	Assessments       []AssessmentView    `json:"assessments"`
+	ExternalChecks    []ExternalCheckView `json:"external_checks"`
+	InfoRequests      []InfoRequestView   `json:"info_requests"`
+	InputSnapshotID   string              `json:"input_snapshot_id"`
+	Coverage          *CoverageView       `json:"coverage,omitempty"`
+
+	Advice        *decision.Advice       `json:"advice,omitempty"`
+	Discrepancies []decision.Discrepancy `json:"discrepancies"`
+	PolicyVersion string                 `json:"policy_version,omitempty"`
+	PersonalLimit *money.Kopecks         `json:"personal_limit,omitempty"`
+	UnreadChat    int                    `json:"unread_chat_count"`
+	Alternatives  []ProductOption        `json:"alternative_products"`
+}
+
+type ProductOption struct {
+	ID            string               `json:"id"`
+	Name          string               `json:"name"`
+	Family        domain.ProductFamily `json:"family"`
+	MinAmount     money.Kopecks        `json:"min_amount"`
+	MaxAmount     money.Kopecks        `json:"max_amount"`
+	PersonalLimit money.Kopecks        `json:"personal_limit"`
+	AllowedTerms  []int                `json:"allowed_terms_months"`
+	AnnualRate    float64              `json:"annual_rate"`
+	HasAnnuity    bool                 `json:"has_annuity"`
 }
 
 type ApplicationView struct {
@@ -479,6 +538,8 @@ type ApplicationListItem struct {
 	AssignedManagerID string `json:"assigned_manager_id,omitempty"`
 	WaitingSeconds    *int64 `json:"waiting_seconds,omitempty"`
 	TechnicalError    bool   `json:"technical_error,omitempty"`
+
+	UnreadChat int `json:"unread_chat_count,omitempty"`
 }
 
 func statusLabel(s domain.Status) string {

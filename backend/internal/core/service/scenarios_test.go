@@ -24,7 +24,9 @@ type env struct {
 	clock *system.FixedClock
 }
 
-func newEnv(t *testing.T) *env {
+func newEnv(t *testing.T) *env { return newEnvWith(t, "RULES_ONLY", nil) }
+
+func newEnvWith(t *testing.T, mode string, scorer port.Scorer) *env {
 	t.Helper()
 	st := memory.New()
 	clock := &system.FixedClock{T: time.Date(2026, 10, 22, 9, 0, 0, 0, time.UTC)}
@@ -32,8 +34,8 @@ func newEnv(t *testing.T) *env {
 	if err := seed.Load(context.Background(), st.Repos(), hasher); err != nil {
 		t.Fatal(err)
 	}
-	svc := service.New(service.Deps{Store: st, Clock: clock, IDs: system.UUID{}, Hasher: hasher, Tokens: system.Tokens{}},
-		service.Config{AssessmentMode: "RULES_ONLY", MaxAttempts: 2})
+	svc := service.New(service.Deps{Store: st, Clock: clock, IDs: system.UUID{}, Hasher: hasher, Tokens: system.Tokens{}, Scorer: scorer},
+		service.Config{AssessmentMode: mode, MaxAttempts: 2})
 	return &env{t: t, ctx: context.Background(), svc: svc, store: st, clock: clock}
 }
 
@@ -42,7 +44,9 @@ func (e *env) client(userID string) service.Actor {
 	if err != nil {
 		e.t.Fatal(err)
 	}
-	return service.Actor{UserID: u.ID, Role: u.Role, CompanyID: u.CompanyID, CanSign: u.CanSign}
+	return service.Actor{UserID: u.ID, Role: u.Role, CompanyID: u.CompanyID,
+		CanPrepare: u.CanPrepare, CanSubmit: u.CanSubmit, CanAccept: u.CanAccept, CanSign: u.CanSign,
+		CanDecide: u.CanDecide, CanManagePolicy: u.CanManagePolicy}
 }
 
 func (e *env) work() {
@@ -187,8 +191,12 @@ func TestVertikalGoesToManager(t *testing.T) {
 	_, err = e.svc.Claim(e.ctx, e.client(seed.UserManager2), service.ClaimInput{ID: v.ID})
 	assertCode(t, err, "already_claimed")
 	mv = e.get(m, v.ID)
-	out, err := e.svc.Decide(e.ctx, m, service.DecideInput{ID: v.ID, ExpectedVersion: mv.Version, OperationKey: "d1", Outcome: domain.OutcomeApproved,
+	_, err = e.svc.Decide(e.ctx, m, service.DecideInput{ID: v.ID, ExpectedVersion: mv.Version, Outcome: domain.OutcomeApproved,
 		ReasonCode: "MANAGER_APPROVED", ClientExplanation: "Одобрено", Amount: rub(8_000_000), TermMonths: i(36)})
+	assertCode(t, err, "validation_failed")
+	out, err := e.svc.Decide(e.ctx, m, service.DecideInput{ID: v.ID, ExpectedVersion: mv.Version, OperationKey: "d1", Outcome: domain.OutcomeApproved,
+		ReasonCode: "MANAGER_APPROVED", ClientExplanation: "Одобрено", InternalComment: "Снижаем сумму: решение кредитного комитета",
+		Amount: rub(8_000_000), TermMonths: i(36)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -582,7 +590,7 @@ func TestLoginAndDemoSession(t *testing.T) {
 		t.Fatal("unknown profile accepted")
 	}
 	profiles, _ := e.svc.DemoProfiles(e.ctx)
-	if len(profiles) != 9 {
+	if len(profiles) != 11 {
 		t.Fatalf("profiles = %d", len(profiles))
 	}
 }
@@ -632,6 +640,34 @@ func TestOfferHandOffToSigner(t *testing.T) {
 	}
 	if got := e.get(signer, v.ID).AvailableActions; !contains(got, "sign") {
 		t.Fatalf("signer actions = %v", got)
+	}
+}
+
+func TestAccountantPreparesButCannotSubmitOrAccept(t *testing.T) {
+	e := newEnv(t)
+	accountant, rep, signer := e.client(seed.UserMayakAccountant), e.client(seed.UserMayak), e.client(seed.UserMayakSigner)
+
+	draft := e.draft(accountant, seed.ProdCreditUnsecured, baseForm(1_200_000, 24))
+	if !contains(draft.AvailableActions, "edit") || contains(draft.AvailableActions, "submit") {
+		t.Fatalf("accountant actions = %v", draft.AvailableActions)
+	}
+	if _, err := e.svc.SubmitApplication(e.ctx, accountant, service.SubmitInput{ID: draft.ID, ExpectedVersion: draft.Version}); err == nil {
+		t.Fatal("accountant must not submit")
+	}
+
+	if got := e.get(rep, draft.ID).AvailableActions; !contains(got, "submit") {
+		t.Fatalf("representative actions = %v", got)
+	}
+	v := e.submit(rep, draft, "k")
+	e.work()
+	if got := e.get(accountant, v.ID).AvailableActions; contains(got, "accept_offer") || contains(got, "sign") {
+		t.Fatalf("accountant must not accept or sign: %v", got)
+	}
+	if _, err := e.svc.AcceptOffer(e.ctx, rep, service.OfferActionInput{ID: v.ID}); err == nil {
+		t.Fatal("representative must not accept")
+	}
+	if _, err := e.svc.SignContract(e.ctx, signer, service.OfferActionInput{ID: v.ID}); err != nil {
+		t.Fatal(err)
 	}
 }
 
@@ -741,5 +777,28 @@ func TestPersonalOffersFallsBackWhenMLFails(t *testing.T) {
 	view, err = empty.PersonalOffers(e.ctx, e.client(seed.UserMayak))
 	if err != nil || view.Source != service.RecommendationSourceRules || len(view.Recommendations) != 3 {
 		t.Fatalf("empty ML answer should fall back: %+v %v", view, err)
+	}
+}
+
+func TestDemoScenariosReferToExistingDemoUsers(t *testing.T) {
+	e := newEnv(t)
+	all := seed.DemoScenarios()
+	e.svc.DemoScenarios = all
+	got, err := e.svc.ListDemoScenarios(e.ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != len(all) || len(all) < 7 {
+		t.Fatalf("сценариев %d из %d: часть ссылается на несуществующего пользователя", len(got), len(all))
+	}
+	for _, sc := range got {
+		if sc.Minutes <= 0 || sc.Outcome == "" || len(sc.Steps) == 0 {
+			t.Fatalf("неполный сценарий: %+v", sc)
+		}
+		for _, st := range sc.Steps {
+			if st.Name == "" || st.Action == "" || (st.UserID != "" && st.Phone == "") {
+				t.Fatalf("неполный шаг в %s: %+v", sc.ID, st)
+			}
+		}
 	}
 }

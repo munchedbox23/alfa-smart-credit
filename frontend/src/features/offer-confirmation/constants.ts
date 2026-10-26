@@ -1,3 +1,9 @@
+export const WHY_CHANGED_COPY = {
+  title: "Почему изменилось",
+  source: "Пояснение специалиста банка",
+  asked: "Можно задать вопрос в переписке ниже.",
+} as const;
+
 export const OFFER_COPY = {
   handOff: {
     title: "Подпишет уполномоченное лицо компании",
@@ -42,6 +48,7 @@ export const COMPARISON_COPY = {
   caption: "Сравнение запроса и предложения банка",
   requested: "Вы запрашивали",
   offered: "Предложение банка",
+  product: "Продукт",
   amount: "Сумма",
   term: "Срок",
   rate: "Ставка",

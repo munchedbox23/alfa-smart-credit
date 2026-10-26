@@ -1,5 +1,4 @@
 import type { ICreditApplication } from "@entities/credit-application";
-import type { ISessionUser } from "@entities/session";
 import { SigningAside, SigningPanel } from "@features/offer-confirmation";
 import { PageHeading } from "@shared/ui";
 
@@ -8,11 +7,10 @@ import { Columns, Page } from "./styles";
 
 interface IProps {
   application: ICreditApplication;
-  user: ISessionUser;
 }
 
 export function SigningView(props: IProps) {
-  const { application, user } = props;
+  const { application } = props;
   const { signing } = DETAILS_COPY;
   const preparedBy = application.disbursement?.handOff?.by.fullName;
 
@@ -28,7 +26,7 @@ export function SigningView(props: IProps) {
         }
       />
       <Columns>
-        <SigningPanel application={application} companyName={user.companyName} />
+        <SigningPanel application={application} />
         <SigningAside />
       </Columns>
     </Page>

@@ -46,8 +46,6 @@ export const BrandLetter = styled.span`
   font-size: 45px;
   font-weight: 700;
   line-height: 0.82;
-
-  /* в макете верх «А» на уровне заголовка, а не по центру двух строк */
   transform: translateY(10px);
 `;
 

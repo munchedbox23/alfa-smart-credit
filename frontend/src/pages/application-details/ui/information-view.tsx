@@ -8,7 +8,7 @@ import {
 import { PageHeading } from "@shared/ui";
 
 import { DETAILS_COPY } from "../constants";
-import { Columns, Page, SideCard, SideList, SideNote, SideTitle } from "./styles";
+import { Columns, NoRight, Page, SideCard, SideList, SideNote, SideTitle } from "./styles";
 
 interface IProps {
   application: ICreditApplication;
@@ -29,10 +29,14 @@ export function InformationView(props: IProps) {
         description={information.description}
       />
       <Columns>
-        <InformationResponseForm
-          application={application}
-          period={user.company?.financials?.period}
-        />
+        {user.canSubmit ? (
+          <InformationResponseForm
+            application={application}
+            period={user.company?.financials?.period}
+          />
+        ) : (
+          <NoRight>{information.noRight}</NoRight>
+        )}
         <SideCard $tone="mint">
           <SideTitle>{information.sideTitle}</SideTitle>
           <SideList>

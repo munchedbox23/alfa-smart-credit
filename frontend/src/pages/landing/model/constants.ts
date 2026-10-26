@@ -4,7 +4,6 @@ import type { IProcessStep } from "./types";
 
 export const INITIAL_PRODUCT_FAMILY = "credit" as const;
 
-// Продукт, по которому показываем пример платежа в hero
 export const FEATURED_PRODUCT_ID = "credit_unsecured";
 
 export const PROCESS_STEPS: readonly IProcessStep[] = [

@@ -5,6 +5,7 @@ import (
 	"os"
 	"testing"
 
+	"github.com/munchedbox23/alfa-smart-credit/backend/internal/adapter/outbound/external"
 	"github.com/munchedbox23/alfa-smart-credit/backend/internal/adapter/outbound/postgres"
 	"github.com/munchedbox23/alfa-smart-credit/backend/internal/adapter/outbound/system"
 	"github.com/munchedbox23/alfa-smart-credit/backend/internal/core/domain"
@@ -41,9 +42,10 @@ func TestPostgresFlow(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	svc := service.New(service.Deps{Store: st, Clock: system.Clock{}, IDs: system.UUID{}, Hasher: hasher, Tokens: system.Tokens{}}, service.Config{})
+	svc := service.New(service.Deps{Store: st, Clock: system.Clock{}, IDs: system.UUID{}, Hasher: hasher, Tokens: system.Tokens{},
+		External: external.Mock{Clock: system.Clock{}}}, service.Config{})
 
-	a := service.Actor{UserID: seed.UserMayak, Role: domain.RoleEntrepreneur, CompanyID: seed.CompanyMayak}
+	a := service.Actor{UserID: seed.UserMayak, Role: domain.RoleEntrepreneur, CompanyID: seed.CompanyMayak, CanPrepare: true, CanSubmit: true}
 	amount, term, nu := money.Kopecks(120000000), 24, true
 	out, err := svc.CreateApplication(ctx, a, service.CreateApplicationInput{ProductID: seed.ProdCreditUnsecured,
 		Values: domain.Form{NeedPurpose: domain.PurposeWorkingCapital, RequestedAmount: &amount, RequestedTermMonths: &term, NotUrgent: &nu}})
@@ -71,6 +73,14 @@ func TestPostgresFlow(t *testing.T) {
 	got, err := svc.GetApplication(ctx, a, v.ID)
 	if err != nil || got.Status != domain.StatusApproved {
 		t.Fatalf("status = %s err=%v", got.Status, err)
+	}
+	app, err := st.Repos().Applications.ByID(ctx, v.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	checks, err := st.Repos().ExternalChecks.ListBySnapshot(ctx, v.ID, app.SnapshotID)
+	if err != nil || len(checks) != 3 || checks[0].Source != domain.SourceRegistry || len(checks[0].Facts) == 0 || !checks[2].Simulated {
+		t.Fatalf("внешние проверки должны сохраняться в порядке источников: %+v %v", checks, err)
 	}
 	if _, err := st.Repos().Applications.Update(ctx, domain.Application{ID: v.ID}, 999); err == nil {
 		t.Fatal("stale update must conflict")

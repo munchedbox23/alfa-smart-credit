@@ -8,36 +8,56 @@ import (
 )
 
 type Config struct {
-	HTTPAddr       string
-	DatabaseURL    string
-	LogLevel       string
-	AssessmentMode string
-	MLBaseURL      string
-	MLTimeout      time.Duration
-	PollInterval   time.Duration
-	MaxAttempts    int
-	AutoMigrate    bool
-	SeedDemo       bool
-	AllowedOrigin  string
-	SessionTTL     time.Duration
-	RememberTTL    time.Duration
-	RunWorker      bool
+	HTTPAddr         string
+	DatabaseURL      string
+	LogLevel         string
+	AssessmentMode   string
+	MLBaseURL        string
+	MLTimeout        time.Duration
+	AssistantBaseURL string
+	AssistantTimeout time.Duration
+	PollInterval     time.Duration
+	MaxAttempts      int
+	AutoMigrate      bool
+	SeedDemo         bool
+	AllowedOrigin    string
+	SessionTTL       time.Duration
+	RememberTTL      time.Duration
+	RunWorker        bool
+	SMTPHost         string
+	SMTPPort         string
+	SMTPFrom         string
+	SMTPUsername     string
+	SMTPPassword     string
+	SMTPStartTLS     bool
+	PublicURL        string
 }
 
 func Load() (Config, error) {
 	c := Config{
-		HTTPAddr:       env("HTTP_ADDR", ":8080"),
-		DatabaseURL:    os.Getenv("DATABASE_URL"),
-		LogLevel:       env("LOG_LEVEL", "info"),
-		AssessmentMode: env("ASSESSMENT_MODE", "RULES_ONLY"),
-		MLBaseURL:      os.Getenv("ML_BASE_URL"),
-		AllowedOrigin:  env("ALLOWED_ORIGIN", "http://localhost:5173"),
-		AutoMigrate:    env("AUTO_MIGRATE", "true") == "true",
-		SeedDemo:       env("SEED_DEMO", "true") == "true",
-		RunWorker:      env("RUN_WORKER", "true") == "true",
+		HTTPAddr:         env("HTTP_ADDR", ":8080"),
+		DatabaseURL:      os.Getenv("DATABASE_URL"),
+		LogLevel:         env("LOG_LEVEL", "info"),
+		AssessmentMode:   env("ASSESSMENT_MODE", "RULES_ONLY"),
+		MLBaseURL:        os.Getenv("ML_BASE_URL"),
+		AssistantBaseURL: os.Getenv("ASSISTANT_BASE_URL"),
+		AllowedOrigin:    env("ALLOWED_ORIGIN", "http://localhost:5173"),
+		AutoMigrate:      env("AUTO_MIGRATE", "true") == "true",
+		SeedDemo:         env("SEED_DEMO", "true") == "true",
+		RunWorker:        env("RUN_WORKER", "true") == "true",
+		SMTPHost:         os.Getenv("SMTP_HOST"),
+		SMTPPort:         env("SMTP_PORT", "587"),
+		SMTPFrom:         env("SMTP_FROM", "kabinet@alfa-demo.local"),
+		SMTPUsername:     os.Getenv("SMTP_USERNAME"),
+		SMTPPassword:     os.Getenv("SMTP_PASSWORD"),
+		SMTPStartTLS:     env("SMTP_STARTTLS", "false") == "true",
+		PublicURL:        os.Getenv("PUBLIC_URL"),
 	}
 	var err error
 	if c.MLTimeout, err = seconds("ML_TIMEOUT_SECONDS", 15); err != nil {
+		return c, err
+	}
+	if c.AssistantTimeout, err = seconds("ASSISTANT_TIMEOUT_SECONDS", 30); err != nil {
 		return c, err
 	}
 	if c.PollInterval, err = seconds("POLL_INTERVAL_SECONDS", 3); err != nil {

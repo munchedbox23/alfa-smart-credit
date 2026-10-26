@@ -32,6 +32,11 @@ func (s *server) demoProfiles(w http.ResponseWriter, r *http.Request) {
 	s.result(w, r, http.StatusOK, map[string]any{"items": v}, err)
 }
 
+func (s *server) demoScenarios(w http.ResponseWriter, r *http.Request) {
+	v, err := s.Svc.ListDemoScenarios(r.Context())
+	s.result(w, r, http.StatusOK, map[string]any{"items": v}, err)
+}
+
 func (s *server) catalog(w http.ResponseWriter, r *http.Request) {
 	v, err := s.Svc.Catalog(r.Context())
 	if err != nil {
@@ -88,16 +93,12 @@ func (s *server) privacyDocument(w http.ResponseWriter, r *http.Request) {
 }
 
 func clientIP(r *http.Request) string {
-	if ip := strings.TrimSpace(r.Header.Get("CF-Connecting-IP")); ip != "" {
-		return ip
-	}
-	if forwarded := r.Header.Get("X-Forwarded-For"); forwarded != "" {
-		first, _, _ := strings.Cut(forwarded, ",")
-		return strings.TrimSpace(first)
-	}
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
-		return r.RemoteAddr
+		host = r.RemoteAddr
+	}
+	if real := strings.TrimSpace(r.Header.Get("X-Real-IP")); real != "" && isPrivateAddr(host) {
+		return real
 	}
 	return host
 }
@@ -245,13 +246,14 @@ func (s *server) assistant(w http.ResponseWriter, r *http.Request, a service.Act
 	var in struct {
 		Message       string `json:"message"`
 		ApplicationID string `json:"application_id"`
+		SessionID     string `json:"session_id"`
 	}
 	if err := decode(r, &in); err != nil {
 		s.writeErr(w, r, err)
 		return
 	}
-	reply, err := s.Svc.AssistantReply(r.Context(), a, in.Message, in.ApplicationID)
-	s.result(w, r, http.StatusOK, map[string]string{"reply": reply}, err)
+	reply, err := s.Svc.AssistantReply(r.Context(), a, in.Message, in.ApplicationID, in.SessionID)
+	s.result(w, r, http.StatusOK, reply, err)
 }
 
 func (s *server) queue(w http.ResponseWriter, r *http.Request, a service.Actor) {
@@ -335,6 +337,7 @@ func (s *server) decide(w http.ResponseWriter, r *http.Request, a service.Actor)
 		ReasonCode        string                 `json:"reason_code"`
 		ClientExplanation string                 `json:"client_explanation"`
 		InternalComment   string                 `json:"internal_comment"`
+		ProductID         string                 `json:"product_id"`
 		ApprovedTerms     *struct {
 			Amount     money.Kopecks `json:"amount"`
 			TermMonths int           `json:"term_months"`
@@ -345,7 +348,8 @@ func (s *server) decide(w http.ResponseWriter, r *http.Request, a service.Actor)
 		return
 	}
 	d := service.DecideInput{ID: r.PathValue("id"), ExpectedVersion: in.ExpectedVersion, OperationKey: opKey(r, in.OperationKey),
-		Outcome: in.Outcome, ReasonCode: in.ReasonCode, ClientExplanation: in.ClientExplanation, InternalComment: in.InternalComment}
+		Outcome: in.Outcome, ReasonCode: in.ReasonCode, ClientExplanation: in.ClientExplanation, InternalComment: in.InternalComment,
+		ProductID: in.ProductID}
 	if in.ApprovedTerms != nil {
 		d.Amount, d.TermMonths = &in.ApprovedTerms.Amount, &in.ApprovedTerms.TermMonths
 	}

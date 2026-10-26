@@ -11,12 +11,14 @@ import (
 
 type users struct{ base }
 
-const userCols = `id, phone, password_hash, role, full_name, position, COALESCE(company_id, ''), can_sign, demo, created_at`
+const userCols = `id, phone, password_hash, role, full_name, position, COALESCE(company_id, ''), can_prepare, can_submit, can_accept, can_sign, demo, created_at,
+	can_decide, can_manage_policy, credentials_version, disabled_at, email`
 
 func scanUser(row interface{ Scan(...any) error }) (domain.User, error) {
 	var u domain.User
 	var role string
-	err := row.Scan(&u.ID, &u.Phone, &u.PasswordHash, &role, &u.FullName, &u.Position, &u.CompanyID, &u.CanSign, &u.Demo, &u.CreatedAt)
+	err := row.Scan(&u.ID, &u.Phone, &u.PasswordHash, &role, &u.FullName, &u.Position, &u.CompanyID, &u.CanPrepare, &u.CanSubmit, &u.CanAccept, &u.CanSign, &u.Demo, &u.CreatedAt,
+		&u.CanDecide, &u.CanManagePolicy, &u.CredentialsVersion, &u.DisabledAt, &u.Email)
 	u.Role = domain.Role(role)
 	return u, mapErr(err)
 }
@@ -28,17 +30,42 @@ func (r *users) ByPhone(ctx context.Context, phone string) (domain.User, error) 
 	return scanUser(r.q.QueryRow(ctx, `SELECT `+userCols+` FROM users WHERE phone = $1`, phone))
 }
 func (r *users) Upsert(ctx context.Context, u domain.User) error {
+	if u.CredentialsVersion < 1 {
+		u.CredentialsVersion = 1
+	}
 	_, err := r.q.Exec(ctx, `
-		INSERT INTO users (id, phone, password_hash, role, full_name, position, company_id, can_sign, demo)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+		INSERT INTO users (id, phone, password_hash, role, full_name, position, company_id,
+			can_prepare, can_submit, can_accept, can_sign, demo, can_decide, can_manage_policy, credentials_version, disabled_at, email)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
 		ON CONFLICT (id) DO UPDATE SET phone = EXCLUDED.phone, password_hash = EXCLUDED.password_hash,
 			role = EXCLUDED.role, full_name = EXCLUDED.full_name, position = EXCLUDED.position,
-			company_id = EXCLUDED.company_id, can_sign = EXCLUDED.can_sign, demo = EXCLUDED.demo`,
-		u.ID, u.Phone, u.PasswordHash, string(u.Role), u.FullName, u.Position, nz(u.CompanyID), u.CanSign, u.Demo)
+			company_id = EXCLUDED.company_id, can_prepare = EXCLUDED.can_prepare, can_submit = EXCLUDED.can_submit,
+			can_accept = EXCLUDED.can_accept, can_sign = EXCLUDED.can_sign, demo = EXCLUDED.demo,
+			can_decide = EXCLUDED.can_decide, can_manage_policy = EXCLUDED.can_manage_policy,
+			credentials_version = GREATEST(users.credentials_version, EXCLUDED.credentials_version),
+			disabled_at = EXCLUDED.disabled_at, email = EXCLUDED.email`,
+		u.ID, u.Phone, u.PasswordHash, string(u.Role), u.FullName, u.Position, nz(u.CompanyID), u.CanPrepare, u.CanSubmit,
+		u.CanAccept, u.CanSign, u.Demo, u.CanDecide, u.CanManagePolicy, u.CredentialsVersion, u.DisabledAt, u.Email)
 	return mapErr(err)
 }
 func (r *users) ListByCompany(ctx context.Context, companyID string) ([]domain.User, error) {
-	rows, err := r.q.Query(ctx, `SELECT `+userCols+` FROM users WHERE company_id = $1 ORDER BY phone`, companyID)
+	rows, err := r.q.Query(ctx, `SELECT `+userCols+` FROM users WHERE company_id = $1 AND disabled_at IS NULL ORDER BY phone`, companyID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []domain.User
+	for rows.Next() {
+		u, err := scanUser(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, u)
+	}
+	return out, rows.Err()
+}
+func (r *users) ListStaff(ctx context.Context) ([]domain.User, error) {
+	rows, err := r.q.Query(ctx, `SELECT `+userCols+` FROM users WHERE role = 'MANAGER' AND disabled_at IS NULL ORDER BY phone`)
 	if err != nil {
 		return nil, err
 	}
@@ -73,19 +100,24 @@ func (r *users) ListDemo(ctx context.Context) ([]domain.User, error) {
 type sessions struct{ base }
 
 func (r *sessions) Create(ctx context.Context, s domain.Session) error {
-	_, err := r.q.Exec(ctx, `INSERT INTO sessions (id, user_id, token_hash, expires_at, created_at) VALUES ($1,$2,$3,$4,$5)`,
-		s.ID, s.UserID, s.TokenHash, s.ExpiresAt, s.CreatedAt)
+	_, err := r.q.Exec(ctx, `INSERT INTO sessions (id, user_id, token_hash, expires_at, created_at, credentials_version) VALUES ($1,$2,$3,$4,$5,$6)`,
+		s.ID, s.UserID, s.TokenHash, s.ExpiresAt, s.CreatedAt, max(s.CredentialsVersion, 1))
 	return mapErr(err)
 }
 func (r *sessions) ByTokenHash(ctx context.Context, h string) (domain.Session, error) {
 	var s domain.Session
-	err := r.q.QueryRow(ctx, `SELECT id, user_id, token_hash, expires_at, created_at FROM sessions WHERE token_hash = $1`, h).
-		Scan(&s.ID, &s.UserID, &s.TokenHash, &s.ExpiresAt, &s.CreatedAt)
+	err := r.q.QueryRow(ctx, `SELECT id, user_id, token_hash, expires_at, created_at, credentials_version FROM sessions WHERE token_hash = $1`, h).
+		Scan(&s.ID, &s.UserID, &s.TokenHash, &s.ExpiresAt, &s.CreatedAt, &s.CredentialsVersion)
 	return s, mapErr(err)
 }
 
 func (r *sessions) DeleteByTokenHash(ctx context.Context, h string) error {
 	_, err := r.q.Exec(ctx, `DELETE FROM sessions WHERE token_hash = $1`, h)
+	return mapErr(err)
+}
+
+func (r *sessions) DeleteByUser(ctx context.Context, userID string) error {
+	_, err := r.q.Exec(ctx, `DELETE FROM sessions WHERE user_id = $1`, userID)
 	return mapErr(err)
 }
 
@@ -143,6 +175,11 @@ func (r *companies) Upsert(ctx context.Context, c domain.Company) error {
 	return mapErr(err)
 }
 
+func (r *companies) Lock(ctx context.Context, id string) error {
+	var one int
+	return mapErr(r.q.QueryRow(ctx, `SELECT 1 FROM companies WHERE id = $1 FOR UPDATE`, id).Scan(&one))
+}
+
 type products struct{ base }
 
 const productCols = `id, family, name, description, secured, revolving, min_amount, max_amount, allowed_terms,
@@ -175,6 +212,47 @@ func (r *products) List(ctx context.Context) ([]domain.Product, error) {
 		out = append(out, p)
 	}
 	return out, rows.Err()
+}
+func (r *products) ListAll(ctx context.Context) ([]domain.Product, error) {
+	rows, err := r.q.Query(ctx, `SELECT `+productCols+` FROM products ORDER BY sort_order, id`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []domain.Product
+	for rows.Next() {
+		p, err := scanProduct(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, p)
+	}
+	return out, rows.Err()
+}
+func (r *products) Versions(ctx context.Context, id string) ([]domain.ProductVersion, error) {
+	rows, err := r.q.Query(ctx, `SELECT config, note, created_by, created_at FROM product_versions WHERE product_id = $1 ORDER BY version DESC`, id)
+	if err != nil {
+		return nil, mapErr(err)
+	}
+	defer rows.Close()
+	var out []domain.ProductVersion
+	for rows.Next() {
+		var v domain.ProductVersion
+		var cfg []byte
+		if err := rows.Scan(&cfg, &v.Note, &v.CreatedBy, &v.CreatedAt); err != nil {
+			return nil, err
+		}
+		if err := unjs(cfg, &v.Product); err != nil {
+			return nil, err
+		}
+		out = append(out, v)
+	}
+	return out, rows.Err()
+}
+func (r *products) AppendVersion(ctx context.Context, v domain.ProductVersion) error {
+	_, err := r.q.Exec(ctx, `INSERT INTO product_versions (product_id, version, config, note, created_by, created_at) VALUES ($1,$2,$3,$4,$5,$6)`,
+		v.ID, v.Version, js(v.Product), v.Note, v.CreatedBy, v.CreatedAt)
+	return mapErr(err)
 }
 func (r *products) ByID(ctx context.Context, id string) (domain.Product, error) {
 	return scanProduct(r.q.QueryRow(ctx, `SELECT `+productCols+` FROM products WHERE id = $1`, id))
@@ -224,27 +302,55 @@ func (r *offers) Upsert(ctx context.Context, o domain.Offer) error {
 
 type policies struct{ base }
 
-func (r *policies) Active(ctx context.Context) (domain.Policy, error) {
+func scanPolicy(row interface{ Scan(...any) error }) (domain.Policy, error) {
 	var cfg []byte
 	var p domain.Policy
-	err := r.q.QueryRow(ctx, `SELECT version, config FROM policy_versions WHERE is_active`).Scan(&p.Version, &cfg)
-	if err != nil {
+	var version string
+	var active bool
+	var createdAt time.Time
+	var note, createdBy string
+	if err := row.Scan(&version, &cfg, &active, &createdAt, &note, &createdBy); err != nil {
 		return p, mapErr(err)
 	}
-	version := p.Version
 	if err := unjs(cfg, &p); err != nil {
 		return p, err
 	}
-	p.Version, p.Active = version, true
+	p.Version, p.Active, p.CreatedAt, p.Note, p.CreatedBy = version, active, createdAt, note, createdBy
 	return p, nil
+}
+
+const policyCols = `version, config, is_active, created_at, note, created_by`
+
+func (r *policies) Active(ctx context.Context) (domain.Policy, error) {
+	return scanPolicy(r.q.QueryRow(ctx, `SELECT `+policyCols+` FROM policy_versions WHERE is_active`))
+}
+func (r *policies) ByVersion(ctx context.Context, version string) (domain.Policy, error) {
+	return scanPolicy(r.q.QueryRow(ctx, `SELECT `+policyCols+` FROM policy_versions WHERE version = $1`, version))
+}
+func (r *policies) List(ctx context.Context) ([]domain.Policy, error) {
+	rows, err := r.q.Query(ctx, `SELECT `+policyCols+` FROM policy_versions ORDER BY created_at DESC, version DESC`)
+	if err != nil {
+		return nil, mapErr(err)
+	}
+	defer rows.Close()
+	var out []domain.Policy
+	for rows.Next() {
+		p, err := scanPolicy(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, p)
+	}
+	return out, rows.Err()
 }
 func (r *policies) Upsert(ctx context.Context, p domain.Policy) error {
 	if _, err := r.q.Exec(ctx, `UPDATE policy_versions SET is_active = false WHERE is_active AND version <> $1`, p.Version); err != nil {
 		return mapErr(err)
 	}
 	_, err := r.q.Exec(ctx, `
-		INSERT INTO policy_versions (version, config, is_active) VALUES ($1, $2, true)
-		ON CONFLICT (version) DO UPDATE SET config = EXCLUDED.config, is_active = true`, p.Version, js(p))
+		INSERT INTO policy_versions (version, config, is_active, note, created_by) VALUES ($1, $2, true, $3, $4)
+		ON CONFLICT (version) DO UPDATE SET config = EXCLUDED.config, is_active = true,
+			note = EXCLUDED.note, created_by = EXCLUDED.created_by`, p.Version, js(p), p.Note, p.CreatedBy)
 	return mapErr(err)
 }
 

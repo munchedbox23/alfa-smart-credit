@@ -7,7 +7,15 @@ export { Chip } from "./chip";
 export type { ChipTone } from "./chip";
 export { Dialog } from "./dialog";
 export { ErrorFallback } from "./error-fallback";
-export { CheckField, DateInput, FormField, MoneyInput, SelectInput, TextInput } from "./form";
+export {
+  CheckField,
+  DateInput,
+  FormField,
+  MoneyInput,
+  SelectInput,
+  TextAreaInput,
+  TextInput,
+} from "./form";
 export type { ISelectOption } from "./form";
 export { InfoPopover } from "./info-popover";
 export { PageHeading } from "./page-heading";
@@ -15,3 +23,5 @@ export { PageLoader } from "./page-loader";
 export { Stepper } from "./stepper";
 export { Surface } from "./surface";
 export type { SurfaceTone } from "./surface";
+export { WorkButton, WorkCard, WorkEmpty, WorkHeading, WorkPill, WorkTag } from "./workspace";
+export type { WorkTone } from "./workspace";

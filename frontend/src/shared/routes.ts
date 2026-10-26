@@ -53,3 +53,21 @@ export const CABINET_PATHS = {
     return `${APPLICATIONS_PATH}/draft?${params.toString()}`;
   },
 } as const;
+
+export const BANK_BASE_PATH = "/bank";
+export const BANK_SEARCH_PARAM = "q";
+
+export const BANK_SEGMENTS = {
+  application: "applications/:applicationId",
+  analytics: "analytics",
+  rules: "rules",
+  products: "products",
+} as const;
+
+export const BANK_PATHS = {
+  queue: BANK_BASE_PATH,
+  analytics: `${BANK_BASE_PATH}/analytics`,
+  rules: `${BANK_BASE_PATH}/rules`,
+  products: `${BANK_BASE_PATH}/products`,
+  application: (id: string) => `${BANK_BASE_PATH}/applications/${id}`,
+} as const;

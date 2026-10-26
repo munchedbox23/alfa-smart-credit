@@ -5,6 +5,10 @@ info:
   description: |
     Демонстрационный API. Все условия и лимиты синтетические.
     Деньги — целое число копеек, **строкой** (`"120000000"` = 1 200 000 ₽).
+    Права проверяет сервер при каждом запросе. Для клиента — `can_prepare`, `can_submit`, `can_accept`, `can_sign`;
+    для сотрудника банка — `can_decide` (одобрить, другие условия, отказать) и `can_manage_policy` (правила и продукты).
+    Матрица «операция × роль» проверяется тестом и описана в `docs/access-matrix.md`.
+    Ответ 429 содержит заголовок `Retry-After`: вход, смена пароля, приглашения, сообщения и ассистент ограничены по частоте.
     Изменяющие команды принимают `expected_version` и `operation_key` (или заголовок `X-Operation-Key`).
     Повтор с тем же ключом и содержимым возвращает сохранённый результат; тот же ключ с другим содержимым — 409.
 servers:
@@ -56,7 +60,15 @@ components:
         token: { type: string }
         expires_at: { type: string, format: date-time }
         user: { type: object }
-    Application: { type: object, description: "Карточка заявки; для менеджера содержит блок internal (проверки, этапы, ML/режим правил)" }
+    AssistantReply:
+      type: object
+      required: [reply, source, fallback]
+      properties:
+        reply: { type: string, description: "Проверенный демо-ответ либо безопасное сообщение о недоступности" }
+        session_id: { type: string, description: "Идентификатор диалога; отсутствует при резервном ответе" }
+        source: { type: string, enum: [mock, demo_stub, fallback] }
+        fallback: { type: boolean }
+    Application: { type: object, description: "Карточка заявки; для менеджера содержит блок internal (проверки, этапы, оценки модели с `recommendation`, режим правил, `external_checks` — смоделированные ЕГРЮЛ/ЕГРИП, ФНС «Прозрачный бизнес» и БКИ со статусами OK/WARN/ALERT/UNAVAILABLE); оценка без `score` и с `NEEDS_DATA` означает нехватку финансовых сведений" }
   responses:
     Err:
       description: Ошибка
@@ -71,6 +83,12 @@ paths:
     get: { security: [], summary: Этот документ, responses: { '200': { description: yaml } } }
   /demo-profiles:
     get: { security: [], summary: Готовые демо-профили для входа с лендинга, responses: { '200': { description: "{items:[{id,role,label,company_name,phone}]}" } } }
+  /demo-scenarios:
+    get:
+      security: []
+      summary: Шесть демо-сценариев для проверки (кто, что делает и какой исход ожидать)
+      description: "Сценарии со ссылками на демо-пользователей; те, чьих пользователей нет в базе, не возвращаются. Пройти их автоматически можно скриптом `scripts/smoke-e2e.mjs`."
+      responses: { '200': { description: "{items:[{id,title,outcome,minutes,steps:[{user_id,role,name,company_name,phone,action}]}]}" } }
   /catalog:
     get: { security: [], summary: Витрина лендинга — 7 вариантов 4 семейств без персональных лимитов, responses: { '200': { description: "{items:[Offer]}" } } }
   /auth/login:
@@ -105,6 +123,27 @@ paths:
       summary: Действующая редакция политики обработки персональных данных (версионируется, отдаётся с ETag)
       responses:
         '200': { description: "{type, version, title, effective_from, notice, sections:[{title, blocks:[{type: paragraph|list, text, items}]}]}" }
+  /auth/password:
+    post:
+      summary: Сменить пароль. Завершает все сессии пользователя и выдаёт новую для текущего устройства
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [current_password, new_password], properties: { current_password: { type: string }, new_password: { type: string, description: "от 8 символов, буквы и цифры" } } } } }
+      responses: { '200': { description: "ok, новая кука alfa_session", content: { application/json: { schema: { $ref: '#/components/schemas/LoginResult' } } } }, '422': { $ref: '#/components/responses/Err' }, '429': { $ref: '#/components/responses/Err' } }
+  /auth/logout-all:
+    post: { summary: Выйти на всех устройствах (версия учётных данных растёт, все сессии недействительны), responses: { '204': { description: ok } } }
+  /auth/invitations/inspect:
+    post:
+      security: []
+      summary: Проверить одноразовую ссылку-приглашение (токен в теле, не в адресе)
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [token], properties: { token: { type: string } } } } } }
+      responses: { '200': { description: "{company_name, full_name, position, phone (маскирован), permissions, expires_at}" }, '410': { $ref: '#/components/responses/Err' }, '429': { $ref: '#/components/responses/Err' } }
+  /auth/invitations/accept:
+    post:
+      security: []
+      summary: Принять приглашение — создаёт сотрудника с заданными правами и открывает сессию
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [token, password, consent], properties: { token: { type: string }, password: { type: string }, consent: { type: object, required: [document_type, document_version], properties: { document_type: { type: string }, document_version: { type: string } } } } } } } }
+      responses: { '201': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/LoginResult' } } } }, '410': { $ref: '#/components/responses/Err' }, '422': { $ref: '#/components/responses/Err' } }
   /auth/logout:
     post:
       security: []
@@ -120,7 +159,7 @@ paths:
         content: { application/json: { schema: { type: object, required: [profile_id], properties: { profile_id: { type: string } } } } }
       responses: { '201': { description: ok }, '400': { $ref: '#/components/responses/Err' } }
   /me:
-    get: { summary: "Профиль, компания и права (permissions.can_sign — право подписи)", responses: { '200': { description: ok }, '401': { $ref: '#/components/responses/Err' } } }
+    get: { summary: "Профиль, компания и права: permissions.can_prepare (готовить черновики), can_submit (отправлять и отвечать на запросы), can_accept (принять условия), can_sign (подписать)", responses: { '200': { description: ok }, '401': { $ref: '#/components/responses/Err' } } }
   /offers:
     get:
       summary: Витрина клиента — продукты с личными лимитами и подбор под задачу компании
@@ -178,11 +217,22 @@ paths:
     post: { summary: "Моделируемая выдача: подтвердить условия и подписать (из OFFER_PENDING включает принятие); деньги «зачисляет» worker", responses: { '202': { description: Application }, '403': { $ref: '#/components/responses/Err' }, '409': { $ref: '#/components/responses/Err' } } }
   /assistant/messages:
     post:
-      summary: Сообщение ИИ-ассистенту (пока заглушка за портом)
+      summary: Сообщение демонстрационному ассистенту (HTTP ML-сервис при ASSISTANT_BASE_URL, иначе резервный ответ)
       requestBody:
         required: true
-        content: { application/json: { schema: { type: object, required: [message], properties: { message: { type: string }, application_id: { type: string } } } } }
-      responses: { '200': { description: "{reply}" } }
+        content: { application/json: { schema: { type: object, required: [message], properties: { message: { type: string, maxLength: 2000 }, application_id: { type: string }, session_id: { type: string, description: "Идентификатор диалога из предыдущего ответа" } } } } }
+      description: |
+        Ответ содержит `evidence` — на чём он основан: `versions` (модель, каталог, правила), `facts` с происхождением
+        (`bank_data` — данные банка, `client_input` — введено клиентом, `bank_rules` — правила и каталог демонстрационного банка),
+        `reasons` и `actions`. Формулировку пишет модель, факты и действия берутся только из результатов инструментов.
+        Действие `prepare_application` остаётся, только если продукт активен, сумма не выше личного лимита, а срок допустим
+        по каталогу Go; название берётся из каталога. Ассистент ничего не создаёт и не решает: кнопка лишь открывает черновик.
+        Ответ резервной заглушки не содержит `evidence`.
+      responses:
+        '200':
+          description: При ошибке ML заявка не меняется, возвращается безопасный резервный ответ.
+          content: { application/json: { schema: { $ref: '#/components/schemas/AssistantReply' } } }
+        '403': { $ref: '#/components/responses/Err' }
   /manager/applications:
     get:
       summary: Очередь менеджера
@@ -214,6 +264,11 @@ paths:
     parameters: [ { name: id, in: path, required: true, schema: { type: string } } ]
     post:
       summary: Итоговое решение (источник и автор определяет сервер)
+      description: |
+        Требуется право `can_decide`. «Другие условия» — это `APPROVED` с суммой или сроком, отличающимися от запроса;
+        `client_explanation` показывается клиенту в зоне «Почему изменилось». Если решение расходится с рекомендацией
+        системы (`internal.advice.recommendation`), обязателен `internal_comment` от 10 символов (422 `justification_required`),
+        решение помечается `override`.
       requestBody:
         required: true
         content:
@@ -228,8 +283,140 @@ paths:
                 reason_code: { type: string }
                 client_explanation: { type: string }
                 internal_comment: { type: string }
+                product_id: { type: string, description: "Другой продукт того же семейства, по которому у компании есть персональное предложение (только для APPROVED); сумма, срок и ставка берутся по нему" }
                 approved_terms: { type: object, properties: { amount: { $ref: '#/components/schemas/Money' }, term_months: { type: integer } }, description: "Ставка берётся из продукта" }
       responses: { '200': { description: Application }, '409': { $ref: '#/components/responses/Err' }, '422': { $ref: '#/components/responses/Err' } }
   /manager/applications/{id}/retry:
     parameters: [ { name: id, in: path, required: true, schema: { type: string } } ]
     post: { summary: Повторить неуспешный этап, responses: { '202': { description: Application }, '409': { $ref: '#/components/responses/Err' } } }
+  /company/team:
+    get: { summary: "Сотрудники компании; подписанту дополнительно — открытые приглашения и полные телефоны", responses: { '200': { description: "{employees:[{id,full_name,position,phone,permissions,me}], invitations:[...], can_manage}" } } }
+  /company/invitations:
+    post:
+      summary: Пригласить сотрудника (только подписант). Ссылка возвращается один раз и нигде не хранится — только её хэш
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [full_name, phone, permissions], properties: { full_name: { type: string }, position: { type: string }, phone: { type: string }, permissions: { type: object, properties: { can_prepare: { type: boolean }, can_submit: { type: boolean }, can_accept: { type: boolean }, can_sign: { type: boolean } } } } } } } }
+      responses: { '201': { description: "{invitation, invitation_token}" }, '403': { $ref: '#/components/responses/Err' }, '409': { $ref: '#/components/responses/Err' }, '422': { $ref: '#/components/responses/Err' } }
+  /company/invitations/{id}/resend:
+    parameters: [ { name: id, in: path, required: true, schema: { type: string } } ]
+    post: { summary: Выпустить новую ссылку (прежняя перестаёт работать), responses: { '200': { description: "{invitation, invitation_token}" }, '404': { $ref: '#/components/responses/Err' } } }
+  /company/invitations/{id}:
+    parameters: [ { name: id, in: path, required: true, schema: { type: string } } ]
+    delete: { summary: Отменить приглашение, responses: { '204': { description: ok }, '404': { $ref: '#/components/responses/Err' } } }
+  /company/employees/{id}:
+    parameters: [ { name: id, in: path, required: true, schema: { type: string } } ]
+    patch: { summary: "Изменить права сотрудника. Нельзя снять право подписи у последнего подписанта (409 last_signer)", responses: { '200': { description: ok }, '409': { $ref: '#/components/responses/Err' } } }
+  /company/employees/{id}/access:
+    parameters: [ { name: id, in: path, required: true, schema: { type: string } } ]
+    delete: { summary: "Отозвать доступ: сессии сотрудника завершаются сразу. Нельзя отозвать себя и последнего подписанта", responses: { '204': { description: ok }, '409': { $ref: '#/components/responses/Err' } } }
+  /company/audit:
+    get: { summary: Журнал безопасности компании (только подписант; таблица только для добавления), responses: { '200': { description: "{items:[{id,at,actor,action,details}]}" } } }
+  /notifications:
+    get:
+      summary: Центр уведомлений. Адресаты определяются по правам и роли; запись создаётся в одной транзакции с событием
+      parameters:
+        - { name: page, in: query, schema: { type: integer, minimum: 0 } }
+        - { name: size, in: query, schema: { type: integer, minimum: 1, maximum: 50 } }
+      responses: { '200': { description: "{items:[{id,kind,title,body,link,application_id,important,read,created_at}], total, unread, page, size}" } }
+  /notifications/unread-count:
+    get: { summary: Число непрочитанных, responses: { '200': { description: "{unread}" } } }
+  /notifications/read-all:
+    post: { summary: Отметить все прочитанными, responses: { '204': { description: ok } } }
+  /notifications/settings:
+    get: { summary: "Настройки уведомлений и почты", responses: { '200': { description: "{important_only, email_enabled, email, email_available}" } } }
+    put:
+      summary: "Только важные; адрес почты и дублирование важных уведомлений письмом"
+      description: |
+        Письмо ставится в очередь в той же транзакции, что и уведомление; в нём нет сумм и данных компании — только напоминание
+        и ссылка в кабинет. Адрес не подтверждается. Без настроенного SMTP (`SMTP_HOST`) включить письма нельзя (409 `mail_disabled`).
+      requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { important_only: { type: boolean }, email_enabled: { type: boolean }, email: { type: string, maxLength: 120 } } } } } }
+      responses: { '200': { description: ok }, '409': { $ref: '#/components/responses/Err' }, '422': { $ref: '#/components/responses/Err' } }
+  /notifications/{id}/read:
+    parameters: [ { name: id, in: path, required: true, schema: { type: string } } ]
+    post: { summary: Отметить уведомление прочитанным (чужое — 404), responses: { '204': { description: ok }, '404': { $ref: '#/components/responses/Err' } } }
+  /applications/{id}/messages:
+    parameters: [ { name: id, in: path, required: true, schema: { type: string } } ]
+    get: { summary: Переписка по заявке; доступна сотрудникам своей компании и банка, чужая компания — 404, responses: { '200': { description: "{items:[{id,author,side,mine,text,created_at,attachments:[Document]}], unread, can_write, read_only_reason}" } } }
+    post:
+      summary: Написать сообщение (до 2000 символов, текст выводится буквально) с файлами. Для отказанных и выданных заявок переписка только для чтения
+      description: |
+        JSON `{text}` или `multipart/form-data`: поле `text` и до трёх файлов в поле `files` (PDF, PNG, JPEG до 5 МБ).
+        Тип определяется по содержимому; PDF с исполняемым содержимым (`/JavaScript`, `/Launch`, `/EmbeddedFile`, `/OpenAction`) отклоняются.
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [text], properties: { text: { type: string, maxLength: 2000 } } } }, multipart/form-data: { schema: { type: object, properties: { text: { type: string }, files: { type: array, items: { type: string, format: binary } } } } } } }
+      responses: { '201': { description: ok }, '409': { $ref: '#/components/responses/Err' }, '429': { $ref: '#/components/responses/Err' } }
+  /applications/{id}/messages/read:
+    parameters: [ { name: id, in: path, required: true, schema: { type: string } } ]
+    post: { summary: Отметить переписку прочитанной, responses: { '204': { description: ok } } }
+  /applications/{id}/documents:
+    parameters: [ { name: id, in: path, required: true, schema: { type: string } } ]
+    get: { summary: Документы к заявке (без вложений переписки), responses: { '200': { description: "{items:[{id,title,file_name,content_type,size_bytes,uploaded_by,side,mine,created_at}]}" } } }
+    post:
+      summary: Приложить документ (клиент с правом can_prepare; пока заявка в черновике, на рассмотрении или ждёт ответа)
+      description: "multipart/form-data: `title` и `file`. Не более 10 документов и 5 МБ на файл. Файл хранится в базе, скачивается только `attachment` с `nosniff` и CSP sandbox."
+      requestBody: { required: true, content: { multipart/form-data: { schema: { type: object, required: [file], properties: { title: { type: string, maxLength: 80 }, file: { type: string, format: binary } } } } } }
+      responses: { '201': { description: ok }, '409': { $ref: '#/components/responses/Err' }, '422': { $ref: '#/components/responses/Err' }, '429': { $ref: '#/components/responses/Err' } }
+  /applications/{id}/documents/{docId}/content:
+    parameters: [ { name: id, in: path, required: true, schema: { type: string } }, { name: docId, in: path, required: true, schema: { type: string } } ]
+    get: { summary: Скачать загруженный файл, responses: { '200': { description: "application/pdf, image/png или image/jpeg" }, '404': { $ref: '#/components/responses/Err' } } }
+  /applications/{id}/documents/{docId}:
+    parameters: [ { name: id, in: path, required: true, schema: { type: string } }, { name: docId, in: path, required: true, schema: { type: string } } ]
+    delete: { summary: Удалить свой документ (вложения сообщений не удаляются), responses: { '204': { description: ok }, '403': { $ref: '#/components/responses/Err' } } }
+  /applications/{id}/files:
+    parameters: [ { name: id, in: path, required: true, schema: { type: string } } ]
+    get: { summary: "Документы банка по одобренной заявке: условия, договор, график (PDF и CSV)", responses: { '200': { description: "{items:[{kind,title,file_name,content_type,available,reason}]}" }, '409': { $ref: '#/components/responses/Err' } } }
+  /applications/{id}/files/{kind}:
+    parameters: [ { name: id, in: path, required: true, schema: { type: string } }, { name: kind, in: path, required: true, schema: { type: string, enum: [terms, contract, schedule, schedule-csv] } } ]
+    get:
+      summary: Сформировать и отдать файл
+      description: "Договор доступен после принятия условий; график — только для аннуитетных продуктов. Документы синтетические и не имеют юридической силы."
+      responses: { '200': { description: "application/pdf или text/csv (UTF-8 с BOM, разделитель `;`)" }, '409': { $ref: '#/components/responses/Err' } }
+  /assistant/history:
+    get: { summary: "История диалога с ассистентом (последние 60 сообщений) и идентификатор сессии", responses: { '200': { description: "{items:[{id,role,text,source,evidence,created_at}], session_id}" } } }
+    delete: { summary: Очистить историю, responses: { '204': { description: ok } } }
+  /events/stream:
+    get:
+      summary: "Поток server-sent events: `application` и `notification`"
+      description: |
+        События не содержат данных заявки — только вид и идентификатор; клиент сам перечитывает нужное. Клиент получает события своей компании,
+        сотрудник банка — всех заявок; уведомления — только адресату. Не более пяти потоков на пользователя (429). Раз в 20 секунд приходит `: ping`.
+      responses: { '200': { description: text/event-stream }, '401': { $ref: '#/components/responses/Err' }, '429': { $ref: '#/components/responses/Err' } }
+  /manager/applications/page:
+    get:
+      summary: Очередь с группами, счётчиками, поиском и страницами
+      description: |
+        Группы: `review` (ручное рассмотрение), `client` (ждут клиента: ответ, принятие, подпись), `system` (проверки и выдача), `done`.
+        `counts_by_group` учитывает поиск и фильтр «мои»; `mine_count` и `review_overdue_count` — по всей очереди.
+        Срок рассмотрения 8 часов: `sla_breached`.
+        Для групп `review` и `client` в строке есть `ml_score` (вероятность одобрения по модели от 0 до 1, `null`, если модель не оценила
+        или не вызывалась) и `ml_recommendation` (`LIKELY_APPROVE`, `MANUAL_REVIEW`, `LIKELY_DECLINE`, `NEEDS_DATA`). Оценка только подсказывает:
+        решение принимают правила и сотрудник.
+      parameters:
+        - { name: group, in: query, schema: { type: string, enum: [review, client, system, done] } }
+        - { name: q, in: query, schema: { type: string, maxLength: 100 }, description: "номер, компания или ИНН; подстрока без учёта регистра" }
+        - { name: sort, in: query, schema: { type: string, enum: [default, oldest, newest, number_asc, number_desc, amount_desc] } }
+        - { name: page, in: query, schema: { type: integer, minimum: 0 }, description: "слишком далёкая страница возвращает последнюю" }
+        - { name: size, in: query, schema: { type: integer, enum: [20, 50, 100] } }
+        - { name: assignee, in: query, schema: { type: string, enum: [mine, none] } }
+      responses: { '200': { description: "{items,page,size,total_elements,total_pages,has_next,counts_by_group,mine_count,review_overdue_count}" }, '400': { $ref: '#/components/responses/Err' }, '403': { $ref: '#/components/responses/Err' } }
+  /manager/analytics:
+    get:
+      summary: Воронка, время на этапах, автоматические и ручные решения, решения вопреки рекомендации
+      parameters:
+        - { name: date_from, in: query, schema: { type: string } }
+        - { name: date_to, in: query, schema: { type: string } }
+      responses: { '200': { description: ok } }
+  /manager/policies:
+    get: { summary: Версии правил кредитной политики, responses: { '200': { description: "{items:[{version,active,auto_max_amount,min_coverage_ratio,max_tranche_term_months,max_receipt_days,note,created_by,created_at}]}" } } }
+    post:
+      summary: Новая версия правил (can_manage_policy). Становится действующей сразу; решения по прошлым заявкам остаются за их версией
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [auto_max_amount, min_coverage_ratio, max_tranche_term_months, max_receipt_days, note], properties: { auto_max_amount: { $ref: '#/components/schemas/Money' }, min_coverage_ratio: { type: number, minimum: 1, maximum: 3 }, max_tranche_term_months: { type: integer }, max_receipt_days: { type: integer }, note: { type: string, minLength: 10 } } } } } }
+      responses: { '201': { description: ok }, '403': { $ref: '#/components/responses/Err' }, '422': { $ref: '#/components/responses/Err' } }
+  /manager/products:
+    get: { summary: Все продукты с текущей версией и числом версий, responses: { '200': { description: "{items:[{id,family,secured,current,version_count}]}" } } }
+  /manager/products/{id}/versions:
+    parameters: [ { name: id, in: path, required: true, schema: { type: string } } ]
+    get: { summary: История версий продукта, responses: { '200': { description: "{items:[ProductVersion]}" } } }
+  /manager/products/{id}:
+    parameters: [ { name: id, in: path, required: true, schema: { type: string } } ]
+    put:
+      summary: Новая версия продукта (can_manage_policy). Поданные заявки сохраняют прежнюю версию
+      responses: { '200': { description: ok }, '403': { $ref: '#/components/responses/Err' }, '422': { $ref: '#/components/responses/Err' } }

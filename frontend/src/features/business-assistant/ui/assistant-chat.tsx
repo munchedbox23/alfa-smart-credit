@@ -7,12 +7,14 @@ import { CABINET_PATHS } from "@shared/routes";
 import { ActionLink, AssistantMark } from "@shared/ui";
 
 import { ASSISTANT_COPY, type AssistantAsk, KNOWN_ASKS } from "../constants";
-import { explainRecommendation } from "../lib";
+import { explainRecommendation, plainText } from "../lib";
 import { useAssistantChat } from "../model";
+import { EvidenceBlock } from "./evidence-block";
 import {
   Actions,
   AssistantBubble,
   Chat,
+  ClearButton,
   Column,
   Composer,
   ComposerInput,
@@ -90,6 +92,11 @@ export function AssistantChat(props: IProps) {
         <Head>
           <AssistantMark size={MARK_SIZE} />
           <HeadTitle>{ASSISTANT_COPY.title}</HeadTitle>
+          {chat.hasHistory && (
+            <ClearButton type="button" disabled={chat.isClearing} onClick={chat.clearHistory}>
+              {ASSISTANT_COPY.clearHistory}
+            </ClearButton>
+          )}
         </Head>
         <Thread aria-live="polite">
           {question && answer && recommendation ? (
@@ -129,7 +136,17 @@ export function AssistantChat(props: IProps) {
             item.author === "user" ? (
               <UserBubble key={item.id}>{item.text}</UserBubble>
             ) : (
-              <AssistantBubble key={item.id}>{item.text}</AssistantBubble>
+              <AssistantBubble key={item.id}>
+                <p>{plainText(item.text)}</p>
+                {item.evidence && <EvidenceBlock evidence={item.evidence} />}
+                {item.source && item.source !== "mock" && (
+                  <Note>
+                    {item.source === "demo_stub"
+                      ? ASSISTANT_COPY.stubSource
+                      : ASSISTANT_COPY.fallbackSource}
+                  </Note>
+                )}
+              </AssistantBubble>
             ),
           )}
           {chat.isSending && <Typing>{ASSISTANT_COPY.thinking}</Typing>}

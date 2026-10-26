@@ -129,8 +129,17 @@ func (s *Service) process(ctx context.Context, job domain.Job) error {
 	if err != nil {
 		return err
 	}
-	if err := s.endRun(ctx, run, domain.ProcSucceeded, "Профиль и финансовые признаки собраны (источник: "+snap.Financials.Source+")",
-		map[string]string{"policy": pol.Version}); err != nil {
+	summary := "Профиль и финансовые признаки собраны (источник: " + snap.Financials.Source + ")"
+	versions := map[string]string{"policy": pol.Version}
+	if s.External != nil {
+		n, err := s.checkExternal(ctx, app, snap)
+		if err != nil {
+			return err
+		}
+		summary += "; опрошено внешних источников (демо): " + fmt.Sprint(n)
+		versions["external"] = "simulated"
+	}
+	if err := s.endRun(ctx, run, domain.ProcSucceeded, summary, versions); err != nil {
 		return err
 	}
 
@@ -148,11 +157,11 @@ func (s *Service) process(ctx context.Context, job domain.Job) error {
 	for i := range res.Checks {
 		res.Checks[i].ID = s.IDs.NewID()
 	}
-	versions := map[string]string{"policy": pol.Version, "product": fmt.Sprint(snap.Product.Version), "snapshot": snap.ID}
+	versions = map[string]string{"policy": pol.Version, "product": fmt.Sprint(snap.Product.Version), "snapshot": snap.ID}
 	if err := r.Checks.ReplaceForSnapshot(ctx, app.ID, snap.ID, res.Checks); err != nil {
 		return err
 	}
-	summary := "Правила применены: " + string(res.Outcome)
+	summary = "Правила применены: " + string(res.Outcome)
 	if res.ReasonCode != "" {
 		summary += " (" + res.ReasonCode + ")"
 	}
@@ -257,9 +266,13 @@ func (s *Service) route(ctx context.Context, job domain.Job, snap domain.Snapsho
 				if app, err = r.Applications.Update(ctx, app, app.Version); err != nil {
 					return err
 				}
-				return s.addEvent(ctx, r, domain.Event{ApplicationID: app.ID, Code: "ROUTED_TO_MANAGER", AppVersion: app.Version,
+				if err := s.addEvent(ctx, r, domain.Event{ApplicationID: app.ID, Code: "ROUTED_TO_MANAGER", AppVersion: app.Version,
 					ActorType: "SYSTEM", FromStatus: prev, ToStatus: app.Status, Message: "Заявка передана менеджеру",
-					Details: map[string]any{"reason_codes": res.ReasonCodes, "missing_fields": res.MissingFields}})
+					Details: map[string]any{"reason_codes": res.ReasonCodes, "missing_fields": res.MissingFields}}); err != nil {
+					return err
+				}
+				return s.notifyStaff(ctx, r, "", "", notice{Kind: NotifReviewQueued, Title: "Новая заявка на ручное рассмотрение",
+					Body: appRef(app, s.companyName(ctx, r, app.CompanyID)), Link: staffLink(app.ID), Important: true, AppID: app.ID})
 			}
 			if err := r.Applications.UpdateNoBump(ctx, app); err != nil {
 				return err
@@ -289,9 +302,13 @@ func (s *Service) onJobExhausted(ctx context.Context, job domain.Job, cause erro
 			if app, err = r.Applications.Update(ctx, app, app.Version); err != nil {
 				return err
 			}
-			return s.addEvent(ctx, r, domain.Event{ApplicationID: app.ID, Code: "ESCALATED_AFTER_TECHNICAL_ERROR", AppVersion: app.Version,
+			if err := s.addEvent(ctx, r, domain.Event{ApplicationID: app.ID, Code: "ESCALATED_AFTER_TECHNICAL_ERROR", AppVersion: app.Version,
 				ActorType: "SYSTEM", FromStatus: prev, ToStatus: app.Status, Message: "Автоматическая проверка не завершилась, заявка передана менеджеру",
-				Details: map[string]any{"error_code": te.code}})
+				Details: map[string]any{"error_code": te.code}}); err != nil {
+				return err
+			}
+			return s.notifyStaff(ctx, r, "", "", notice{Kind: NotifTechFailure, Title: "Сбой автоматической проверки",
+				Body: appRef(app, s.companyName(ctx, r, app.CompanyID)) + " передана на ручное рассмотрение.", Link: staffLink(app.ID), Important: true, AppID: app.ID})
 		}
 		return r.Applications.UpdateNoBump(ctx, app)
 	})

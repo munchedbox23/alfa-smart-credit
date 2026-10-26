@@ -181,3 +181,94 @@ export const DemoNote = styled.p`
   font-size: 13px;
   line-height: 18px;
 `;
+
+export const ScenarioCard = styled.section`
+  display: flex;
+  margin-top: 12px;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--color-light-neutral-100);
+  flex-direction: column;
+  gap: 8px;
+`;
+
+export const ScenarioHead = styled.div`
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+`;
+
+export const ScenarioTitle = styled.h3`
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 20px;
+`;
+
+export const ScenarioMinutes = styled.span`
+  color: var(--color-light-text-secondary);
+  font-size: 12px;
+  white-space: nowrap;
+`;
+
+export const ScenarioOutcome = styled.p`
+  margin: 0;
+  color: var(--color-light-text-secondary);
+  font-size: 13px;
+  line-height: 18px;
+`;
+
+export const ScenarioSteps = styled.ol`
+  display: flex;
+  margin: 0;
+  padding: 0;
+  flex-direction: column;
+  gap: 8px;
+  list-style: none;
+`;
+
+export const ScenarioStep = styled.li`
+  display: flex;
+  margin: 0;
+  flex-direction: column;
+  gap: 2px;
+`;
+
+export const ScenarioStepButton = styled.button`
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-light-text-primary);
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: left;
+
+  &:disabled {
+    color: var(--color-light-text-secondary);
+    cursor: default;
+  }
+
+  &:hover:not(:disabled) {
+    text-decoration: underline;
+  }
+`;
+
+export const ScenarioStepAction = styled.span`
+  color: var(--color-light-text-secondary);
+  font-size: 13px;
+  line-height: 18px;
+`;
+
+export const DemoSectionTitle = styled(DemoTitle)`
+  margin-top: 20px;
+`;
+
+export const ScenarioStepLabel = styled.span`
+  color: var(--color-light-text-secondary);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 18px;
+`;

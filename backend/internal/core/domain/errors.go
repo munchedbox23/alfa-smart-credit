@@ -1,6 +1,9 @@
 package domain
 
-import "errors"
+import (
+	"errors"
+	"time"
+)
 
 type Kind int
 
@@ -12,6 +15,8 @@ const (
 	KindForbidden
 	KindNotFound
 	KindConflict
+	KindTooManyRequests
+	KindGone
 )
 
 type FieldError struct {
@@ -21,11 +26,12 @@ type FieldError struct {
 }
 
 type Error struct {
-	Kind      Kind
-	Code      string
-	Message   string
-	Fields    []FieldError
-	Retryable bool
+	Kind       Kind
+	Code       string
+	Message    string
+	Fields     []FieldError
+	Retryable  bool
+	RetryAfter time.Duration
 }
 
 func (e *Error) Error() string { return e.Code + ": " + e.Message }
@@ -46,6 +52,10 @@ func Forbidden() *Error {
 	return &Error{Kind: KindForbidden, Code: "forbidden", Message: "Недостаточно прав"}
 }
 func Conflict(code, msg string) *Error { return &Error{Kind: KindConflict, Code: code, Message: msg} }
+func TooManyRequests(after time.Duration) *Error {
+	return &Error{Kind: KindTooManyRequests, Code: "rate_limited", Message: "Слишком много попыток. Повторите позже", Retryable: true, RetryAfter: after}
+}
+func Gone(code, msg string) *Error { return &Error{Kind: KindGone, Code: code, Message: msg} }
 func Internal(msg string) *Error {
 	return &Error{Kind: KindInternal, Code: "internal", Message: msg, Retryable: true}
 }

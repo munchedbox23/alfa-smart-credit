@@ -1,5 +1,4 @@
 import { useApplications } from "@entities/credit-application";
-import { useSession } from "@entities/session";
 import { CABINET_PATHS, PRIVACY_PATH } from "@shared/routes";
 import { ActionLink, PageHeading, PageLoader } from "@shared/ui";
 
@@ -8,7 +7,6 @@ import { ApplicationDocuments } from "./application-documents";
 import { Empty, Group, GroupTitle, Hint, Page, Row, RowText } from "./styles";
 
 export function CabinetDocumentsPage() {
-  const { user } = useSession();
   const applications = useApplications();
 
   if (applications.isPending) {
@@ -31,9 +29,7 @@ export function CabinetDocumentsPage() {
           <ActionLink to={CABINET_PATHS.applications}>{DOCUMENTS_COPY.emptyAction}</ActionLink>
         </Empty>
       ) : (
-        approved.map((item) => (
-          <ApplicationDocuments key={item.id} item={item} companyName={user?.companyName} />
-        ))
+        approved.map((item) => <ApplicationDocuments key={item.id} item={item} />)
       )}
       <Group>
         <GroupTitle>{DOCUMENTS_COPY.generalTitle}</GroupTitle>

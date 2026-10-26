@@ -42,9 +42,7 @@ export interface IRecommendation {
   amount: number;
   termMonths: number;
   monthlyPayment?: number;
-  /** Вероятность одобрения от ML-сервиса, 0–1. Нет, если подбор сделан правилами. */
   approvalProbability?: number;
-  /** Вероятность не ниже порога витрины. */
   eligible?: boolean;
 }
 

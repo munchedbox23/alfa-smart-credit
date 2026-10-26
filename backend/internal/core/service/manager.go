@@ -29,7 +29,7 @@ func (s *Service) Queue(ctx context.Context, a Actor, q QueueQuery) ([]Applicati
 	if err != nil {
 		return nil, err
 	}
-	return s.listItems(ctx, r, apps, true)
+	return s.listItems(ctx, r, apps, true, a.UserID)
 }
 
 type ClaimInput struct {
@@ -66,6 +66,10 @@ func (s *Service) Claim(ctx context.Context, a Actor, in ClaimInput) (any, error
 		}
 		if err := s.addEvent(ctx, r, domain.Event{ApplicationID: app.ID, Code: "MANAGER_ASSIGNED", AppVersion: app.Version,
 			ActorType: "MANAGER", ActorID: a.UserID, Message: "Заявка взята в работу", InternalOnly: true}); err != nil {
+			return nil, err
+		}
+		if err := s.audit(ctx, r, a.UserID, auditEvent{Action: "staff.claim", TargetType: "application", TargetID: app.ID,
+			CompanyID: app.CompanyID, Details: map[string]any{"number": app.Number}}); err != nil {
 			return nil, err
 		}
 		return s.buildView(ctx, r, a, app)
@@ -139,6 +143,14 @@ func (s *Service) RequestInformation(ctx context.Context, a Actor, in RequestInf
 			Message: "Менеджер запросил сведения", Details: map[string]any{"fields": in.Fields, "reason_code": in.ReasonCode}}); err != nil {
 			return nil, err
 		}
+		if err := s.audit(ctx, r, a.UserID, auditEvent{Action: "staff.request_information", TargetType: "application", TargetID: app.ID,
+			CompanyID: app.CompanyID, Details: map[string]any{"fields": in.Fields, "number": app.Number}}); err != nil {
+			return nil, err
+		}
+		if err := s.notifyCompany(ctx, r, app.CompanyID, "", notice{Kind: NotifInfoRequested, Title: "Банку нужны сведения",
+			Body: shorten(in.Message, 140), Link: clientLink(app.ID), Important: true, AppID: app.ID}, nil); err != nil {
+			return nil, err
+		}
 		return s.buildView(ctx, r, a, app)
 	})
 }
@@ -153,10 +165,11 @@ type DecideInput struct {
 	InternalComment   string
 	Amount            *money.Kopecks
 	TermMonths        *int
+	ProductID         string
 }
 
 func (s *Service) Decide(ctx context.Context, a Actor, in DecideInput) (any, error) {
-	if !a.isManager() {
+	if !a.isManager() || !a.CanDecide {
 		return nil, domain.Forbidden()
 	}
 	return s.run(ctx, a, in.OperationKey, "decide:"+in.ID, in, func(r port.Repos) (any, error) {
@@ -195,21 +208,33 @@ func (s *Service) Decide(ctx context.Context, a Actor, in DecideInput) (any, err
 		}
 		var terms *domain.ApprovedTerms
 		if in.Outcome == domain.OutcomeApproved {
+			offered := p
+			offers, _ := r.Offers.ListByCompany(ctx, app.CompanyID)
+			if in.ProductID != "" && in.ProductID != app.ProductID {
+				alt, ok := s.alternative(ctx, r, app, p, offers, in.ProductID)
+				if !ok {
+					errs = append(errs, domain.FieldError{Field: "product_id", Code: "not_available", Message: "Этот продукт нельзя предложить компании по этой заявке"})
+				} else {
+					offered = alt
+				}
+			}
 			if in.Amount == nil || in.TermMonths == nil {
 				errs = append(errs, domain.FieldError{Field: "approved_terms", Code: "required", Message: "Укажите сумму и срок"})
 			} else {
-				offers, _ := r.Offers.ListByCompany(ctx, app.CompanyID)
-				limit := effectiveLimit(p, offers)
-				if *in.Amount < p.MinAmount || *in.Amount > limit {
+				limit := effectiveLimit(offered, offers)
+				if *in.Amount < offered.MinAmount || *in.Amount > limit {
 					errs = append(errs, domain.FieldError{Field: "amount", Code: "out_of_range", Message: "Сумма вне допустимых пределов продукта и лимита клиента"})
 				}
-				if !p.AllowsTerm(*in.TermMonths) {
+				if !offered.AllowsTerm(*in.TermMonths) {
 					errs = append(errs, domain.FieldError{Field: "term_months", Code: "term_not_allowed", Message: "Срок недоступен для продукта"})
 				}
 				if len(errs) == 0 {
-					terms = &domain.ApprovedTerms{Amount: *in.Amount, TermMonths: *in.TermMonths, AnnualRate: p.AnnualRate}
-					if p.HasAnnuity() {
-						if ann, err := money.CalcAnnuity(*in.Amount, *in.TermMonths, p.AnnualRate); err == nil {
+					terms = &domain.ApprovedTerms{Amount: *in.Amount, TermMonths: *in.TermMonths, AnnualRate: offered.AnnualRate}
+					if offered.ID != p.ID {
+						terms.ProductID, terms.ProductName = offered.ID, offered.Name
+					}
+					if offered.HasAnnuity() {
+						if ann, err := money.CalcAnnuity(*in.Amount, *in.TermMonths, offered.AnnualRate); err == nil {
 							terms.MonthlyPayment = &ann.Monthly
 						}
 					}
@@ -230,13 +255,25 @@ func (s *Service) Decide(ctx context.Context, a Actor, in DecideInput) (any, err
 		if err != nil {
 			return nil, err
 		}
+		override, err := s.overridesRecommendation(ctx, r, app, pol, in.Outcome, terms)
+		if err != nil {
+			return nil, err
+		}
+		if override && len([]rune(strings.TrimSpace(in.InternalComment))) < minJustification {
+			return nil, domain.Validation(domain.FieldError{Field: "internal_comment", Code: "justification_required",
+				Message: "Решение расходится с рекомендацией системы: опишите обоснование (не короче 10 символов)"})
+		}
 		now := s.Clock.Now()
 		d, err := s.finalize(ctx, r, app, finalizeArgs{
 			Outcome: in.Outcome, Source: domain.SourceManager, ReasonCode: in.ReasonCode, ReasonCodes: []string{in.ReasonCode},
-			Explanation: strings.TrimSpace(in.ClientExplanation), Comment: in.InternalComment, Terms: terms,
-			By: a.UserID, ActorType: "MANAGER", Policy: pol.Version, Now: now, Product: p,
+			Explanation: strings.TrimSpace(in.ClientExplanation), Comment: strings.TrimSpace(in.InternalComment), Terms: terms,
+			By: a.UserID, ActorType: "MANAGER", Policy: pol.Version, Now: now, Product: p, Override: override,
 		}, in.ExpectedVersion)
 		if err != nil {
+			return nil, err
+		}
+		if err := s.audit(ctx, r, a.UserID, auditEvent{Action: "staff.decision", TargetType: "application", TargetID: app.ID,
+			CompanyID: app.CompanyID, Details: map[string]any{"outcome": string(in.Outcome), "override": override, "number": app.Number}}); err != nil {
 			return nil, err
 		}
 		return s.buildView(ctx, r, a, d)
@@ -296,6 +333,7 @@ type finalizeArgs struct {
 	AnalysisRun string
 	Now         time.Time
 	Product     domain.Product
+	Override    bool
 }
 
 func (s *Service) finalize(ctx context.Context, r port.Repos, app domain.Application, f finalizeArgs, expectedVersion int) (domain.Application, error) {
@@ -304,7 +342,7 @@ func (s *Service) finalize(ctx context.Context, r port.Repos, app domain.Applica
 		ID: s.IDs.NewID(), ApplicationID: app.ID, Outcome: f.Outcome, Source: f.Source, ReasonCode: f.ReasonCode,
 		ReasonCodes: f.ReasonCodes, ClientExplanation: f.Explanation, InternalComment: f.Comment, ApprovedTerms: f.Terms,
 		DecidedBy: f.By, DecidedAt: f.Now, ApplicationVersion: newVersion, ProductVersion: app.ProductVersion,
-		PolicyVersion: f.Policy, SnapshotID: app.SnapshotID, AnalysisRunID: f.AnalysisRun,
+		PolicyVersion: f.Policy, SnapshotID: app.SnapshotID, AnalysisRunID: f.AnalysisRun, Override: f.Override,
 	}); err != nil {
 		if errors.Is(err, domain.ErrAlreadyExists) {
 			return app, domain.Conflict("already_decided", "По заявке уже принято решение")
@@ -331,5 +369,118 @@ func (s *Service) finalize(ctx context.Context, r port.Repos, app domain.Applica
 			return app, err
 		}
 	}
-	return app, nil
+	return app, s.notifyDecision(ctx, r, app, f)
+}
+
+const minJustification = 10
+
+func isCounter(app domain.Application, terms *domain.ApprovedTerms) bool {
+	if terms == nil {
+		return false
+	}
+	if terms.ProductID != "" && terms.ProductID != app.ProductID {
+		return true
+	}
+	f := app.Form
+	return f.RequestedAmount != nil && *f.RequestedAmount != terms.Amount ||
+		f.RequestedTermMonths != nil && *f.RequestedTermMonths != terms.TermMonths
+}
+
+func (s *Service) overridesRecommendation(ctx context.Context, r port.Repos, app domain.Application, pol domain.Policy,
+	outcome domain.DecisionOutcome, terms *domain.ApprovedTerms) (bool, error) {
+	snap, err := r.Snapshots.ByID(ctx, app.SnapshotID)
+	if err != nil {
+		return false, err
+	}
+	checks, err := r.Checks.ListByApplication(ctx, app.ID)
+	if err != nil {
+		return false, err
+	}
+	asm, err := r.Assessments.ListByApplication(ctx, app.ID)
+	if err != nil {
+		return false, err
+	}
+	var current *domain.Assessment
+	for i := range asm {
+		if asm[i].SnapshotID == app.SnapshotID {
+			current = &asm[i]
+		}
+	}
+	offers, _ := r.Offers.ListByCompany(ctx, app.CompanyID)
+	advice := decision.Advise(decision.AdviceInput{Snapshot: snap, Policy: pol, Checks: checks, Assessment: current,
+		PersonalLimit: effectiveLimit(snap.Product, offers)})
+	var chosen decision.Action
+	switch {
+	case outcome == domain.OutcomeRejected:
+		chosen = decision.ActionReject
+	case isCounter(app, terms):
+		chosen = decision.ActionCounter
+	default:
+		chosen = decision.ActionApprove
+	}
+	rec := advice.Recommendation.Action
+	if rec == chosen {
+		return false, nil
+	}
+	if rec == decision.ActionRequestInfo {
+		return true, nil
+	}
+	return true, nil
+}
+
+func (s *Service) notifyDecision(ctx context.Context, r port.Repos, app domain.Application, f finalizeArgs) error {
+	n := notice{Link: clientLink(app.ID), Important: true, AppID: app.ID}
+	switch {
+	case f.Outcome == domain.OutcomeRejected:
+		n.Kind, n.Title, n.Body = NotifRejected, "По заявке принято решение", "Заявка "+appRef(app, "")+": отказ. Причина и что делать дальше — в карточке заявки."
+	case isCounter(app, f.Terms):
+		n.Kind, n.Title, n.Body = NotifCounter, "Банк предлагает другие условия", "Заявка "+appRef(app, "")+": сумма или срок изменились. Объяснение — в карточке заявки."
+	default:
+		n.Kind, n.Title, n.Body = NotifApproved, "Заявка одобрена", "Заявка "+appRef(app, "")+": условия готовы, проверьте и подпишите предложение."
+	}
+	return s.notifyCompany(ctx, r, app.CompanyID, "", n, nil)
+}
+
+func (s *Service) alternative(ctx context.Context, r port.Repos, app domain.Application, current domain.Product,
+	offers []domain.Offer, id string) (domain.Product, bool) {
+	for _, alt := range s.alternativeProducts(ctx, r, app, current, offers) {
+		if alt.ID == id {
+			return alt, true
+		}
+	}
+	return domain.Product{}, false
+}
+
+// alternativeProducts — продукты, которые можно предложить вместо запрошенного: активные, с персональным
+// предложением банка для компании, того же семейства, для которых в заявке уже есть все нужные сведения.
+func (s *Service) alternativeProducts(ctx context.Context, r port.Repos, app domain.Application, current domain.Product,
+	offers []domain.Offer) []domain.Product {
+	pol, err := r.Policies.Active(ctx)
+	if err != nil {
+		return nil
+	}
+	listed, err := r.Products.List(ctx)
+	if err != nil {
+		return nil
+	}
+	has := map[string]bool{}
+	for _, o := range offers {
+		has[o.ProductID] = true
+	}
+	var out []domain.Product
+	for _, alt := range listed {
+		if alt.ID == current.ID || !has[alt.ID] || alt.Family != current.Family {
+			continue
+		}
+		ok := true
+		for _, e := range domain.ValidateForm(domain.ValidateInput{Product: alt, Limit: effectiveLimit(alt, offers), Policy: pol, Now: s.Clock.Now(), Final: true}, app.Form) {
+			if e.Field != "requested_amount" && e.Field != "requested_term_months" && e.Code != "not_applicable" {
+				ok = false
+			}
+		}
+		if ok {
+			out = append(out, alt)
+		}
+	}
+	return out
 }

@@ -1,16 +1,24 @@
 import type { ICreditApplication } from "@entities/credit-application";
+import { GeneratedFiles } from "@features/application-files";
 import { UiIcon } from "@shared/assets";
-import { formatDayMonthTime, formatRubles } from "@shared/lib";
+import { formatDayMonthTime, formatLongDate, formatRubles } from "@shared/lib";
 import { CABINET_PATHS } from "@shared/routes";
 import { ActionLink, PageHeading } from "@shared/ui";
 
 import { DETAILS_COPY } from "../constants";
 import {
   ButtonSlot,
+  DocumentsCard,
+  DocumentsTitle,
   MilestoneItem,
   MilestoneList,
   Milestones,
+  Muted,
   Page,
+  PaymentAmount,
+  PaymentCard,
+  PaymentHead,
+  PaymentLabel,
   ResultAmount,
   ResultBody,
   ResultCard,
@@ -18,6 +26,8 @@ import {
   ResultLead,
   ResultNote,
   ResultSmall,
+  ScheduleTable,
+  ScheduleWrap,
 } from "./styles";
 
 interface IProps {
@@ -34,6 +44,7 @@ export function IssuedView(props: IProps) {
   const disbursement = application.disbursement;
   const isDone = disbursement?.status === "DISBURSED";
   const signedAt = disbursement?.signedAt;
+  const schedule = disbursement?.schedule;
 
   return (
     <Page>
@@ -61,6 +72,43 @@ export function IssuedView(props: IProps) {
           {isDone && <ResultNote>{issued.disclaimer}</ResultNote>}
         </ResultBody>
       </ResultCard>
+      {schedule && (
+        <PaymentCard>
+          <PaymentHead>
+            <PaymentLabel>
+              {issued.nextPayment} ·{" "}
+              {issued.nextPaymentNote(formatLongDate(schedule.nextPaymentDate))}
+            </PaymentLabel>
+            <PaymentAmount>{formatRubles(schedule.monthlyPayment)}</PaymentAmount>
+            <Muted>{issued.totals(schedule.months, formatRubles(schedule.overpayment))}</Muted>
+          </PaymentHead>
+          <ScheduleWrap>
+            <ScheduleTable aria-label={issued.scheduleTitle}>
+              <thead>
+                <tr>
+                  <th>{issued.scheduleColumns.date}</th>
+                  <th>{issued.scheduleColumns.payment}</th>
+                  <th>{issued.scheduleColumns.interest}</th>
+                  <th>{issued.scheduleColumns.balance}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {schedule.rows.map((row) => (
+                  <tr key={row.number}>
+                    <td>{formatLongDate(row.date)}</td>
+                    <td>{formatRubles(row.payment)}</td>
+                    <td>{formatRubles(row.interest)}</td>
+                    <td>{formatRubles(row.balance)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </ScheduleTable>
+          </ScheduleWrap>
+          {schedule.months > schedule.rows.length && (
+            <Muted>{issued.scheduleMore(schedule.months - schedule.rows.length)}</Muted>
+          )}
+        </PaymentCard>
+      )}
       <Milestones>
         <MilestoneList aria-label="Этапы заявки">
           {issued.steps.map((step, index) => (
@@ -77,6 +125,12 @@ export function IssuedView(props: IProps) {
           ))}
         </MilestoneList>
       </Milestones>
+      {isDone && (
+        <DocumentsCard>
+          <DocumentsTitle>{issued.documents}</DocumentsTitle>
+          <GeneratedFiles applicationId={application.id} />
+        </DocumentsCard>
+      )}
       <ButtonSlot $width={BACK_WIDTH}>
         <ActionLink to={CABINET_PATHS.applications} variant="secondary" block>
           {DETAILS_COPY.toApplications}

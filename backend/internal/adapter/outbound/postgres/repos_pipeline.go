@@ -229,10 +229,10 @@ func (r *decisions) Create(ctx context.Context, d domain.Decision) (domain.Decis
 	}
 	_, err := r.q.Exec(ctx, `INSERT INTO decisions (id, application_id, outcome, decision_source, reason_code, reason_codes,
 		client_explanation, internal_comment, approved_terms, decided_by, decided_at, application_version, product_version,
-		policy_version, snapshot_id, analysis_run_id) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)`,
+		policy_version, snapshot_id, analysis_run_id, override) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)`,
 		d.ID, d.ApplicationID, string(d.Outcome), string(d.Source), d.ReasonCode, strs(d.ReasonCodes), d.ClientExplanation,
 		d.InternalComment, terms, nz(d.DecidedBy), d.DecidedAt, d.ApplicationVersion, d.ProductVersion, d.PolicyVersion,
-		d.SnapshotID, nz(d.AnalysisRunID))
+		d.SnapshotID, nz(d.AnalysisRunID), d.Override)
 	return d, mapErr(err)
 }
 
@@ -242,9 +242,9 @@ func (r *decisions) ByApplication(ctx context.Context, appID string) (domain.Dec
 	var terms []byte
 	err := r.q.QueryRow(ctx, `SELECT id, application_id, outcome, decision_source, reason_code, reason_codes, client_explanation,
 		internal_comment, approved_terms, COALESCE(decided_by, ''), decided_at, application_version, product_version, policy_version,
-		snapshot_id, COALESCE(analysis_run_id, '') FROM decisions WHERE application_id = $1`, appID).
+		snapshot_id, COALESCE(analysis_run_id, ''), override FROM decisions WHERE application_id = $1`, appID).
 		Scan(&d.ID, &d.ApplicationID, &out, &src, &d.ReasonCode, &d.ReasonCodes, &d.ClientExplanation, &d.InternalComment, &terms,
-			&d.DecidedBy, &d.DecidedAt, &d.ApplicationVersion, &d.ProductVersion, &d.PolicyVersion, &d.SnapshotID, &d.AnalysisRunID)
+			&d.DecidedBy, &d.DecidedAt, &d.ApplicationVersion, &d.ProductVersion, &d.PolicyVersion, &d.SnapshotID, &d.AnalysisRunID, &d.Override)
 	if err != nil {
 		return d, mapErr(err)
 	}

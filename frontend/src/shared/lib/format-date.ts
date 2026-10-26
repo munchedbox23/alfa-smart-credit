@@ -35,3 +35,47 @@ export function addDays(days: number, from = new Date()) {
 
   return date;
 }
+
+const MS_IN_MINUTE = 60_000;
+const MINUTES_IN_HOUR = 60;
+const HOURS_IN_DAY = 24;
+
+export function formatRelativeTime(value: string, now = Date.now()) {
+  const minutes = Math.round((now - new Date(value).getTime()) / MS_IN_MINUTE);
+
+  if (minutes < 1) {
+    return "только что";
+  }
+  if (minutes < MINUTES_IN_HOUR) {
+    return `${minutes} мин назад`;
+  }
+
+  const hours = Math.round(minutes / MINUTES_IN_HOUR);
+
+  if (hours < HOURS_IN_DAY) {
+    return `${hours} ч назад`;
+  }
+
+  return formatDayMonth(value);
+}
+
+export function formatDuration(totalMinutes: number) {
+  const minutes = Math.max(0, Math.round(totalMinutes));
+
+  if (minutes < MINUTES_IN_HOUR) {
+    return `${minutes} мин`;
+  }
+
+  const hours = Math.floor(minutes / MINUTES_IN_HOUR);
+
+  if (hours < HOURS_IN_DAY) {
+    const rest = minutes % MINUTES_IN_HOUR;
+
+    return rest === 0 ? `${hours} ч` : `${hours} ч ${rest} мин`;
+  }
+
+  const days = Math.floor(hours / HOURS_IN_DAY);
+  const restHours = hours % HOURS_IN_DAY;
+
+  return restHours === 0 ? `${days} д` : `${days} д ${restHours} ч`;
+}

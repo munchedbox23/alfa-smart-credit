@@ -36,7 +36,6 @@ export const BackLink = styled(Link)`
     outline-offset: 3px;
   }
 
-  /* На телефоне оставляем одну стрелку, подпись остаётся для скринридеров */
   @media (width <= 820px) {
     width: 40px;
     height: 40px;
