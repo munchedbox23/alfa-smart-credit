@@ -1,4 +1,5 @@
-from credit_ml.approval import ASSESSMENT_TYPE, MODEL_ID, ApprovalModel
+from credit_ml.approval import ASSESSMENT_TYPE, MODEL_ID, STOP_FACTOR_CAP, ApprovalModel
+from credit_ml.features import FEATURE_NAMES
 from credit_ml.schemas import AssessmentRequest, Features
 
 
@@ -17,7 +18,7 @@ def test_stop_factors_lower_probability(
         healthy_features.model_copy(update={"business_active": False})
     )
     assert overdue < base and inactive < base
-    assert overdue < 0.5 and inactive < 0.5
+    assert overdue <= STOP_FACTOR_CAP and inactive <= STOP_FACTOR_CAP
 
 
 def test_weaker_cash_flow_lowers_probability(
@@ -55,3 +56,44 @@ def test_assess_echoes_identifiers(approval: ApprovalModel, healthy_features: Fe
 def test_metrics_are_reported(approval: ApprovalModel) -> None:
     assert approval.metrics.rows == 50
     assert approval.metrics.cv_auc is not None and approval.metrics.cv_auc > 0.6
+
+
+def _request(features: Features) -> AssessmentRequest:
+    return AssessmentRequest(
+        analysis_run_id="run", application_id="app", application_version=1,
+        input_snapshot_id="snap", features=features,
+    )  # fmt: skip
+
+
+def test_stop_factor_is_explained_in_findings(
+    approval: ApprovalModel, healthy_features: Features
+) -> None:
+    resp = approval.assess(_request(healthy_features.model_copy(update={"current_overdue": True})))
+    assert resp.score is not None and resp.score <= STOP_FACTOR_CAP
+    assert resp.recommendation == "LIKELY_DECLINE"
+    assert "Стоп-фактор" in resp.findings[0]
+
+
+def test_missing_cash_flow_gives_no_score(
+    approval: ApprovalModel, healthy_features: Features
+) -> None:
+    for field in (
+        "confirmed_monthly_receipts_kopecks",
+        "monthly_operating_expenses_kopecks",
+        "known_monthly_debt_payment_kopecks",
+    ):
+        resp = approval.assess(
+            _request(
+                healthy_features.model_copy(
+                    update={field: None, "missing_financial_fields": [field]}
+                )
+            )
+        )
+        assert resp.score is None, field
+        assert resp.recommendation == "NEEDS_DATA"
+        assert resp.missing_fields == [field]
+        assert resp.score_meaning and resp.limitations
+
+
+def test_rate_is_not_a_standalone_feature() -> None:
+    assert "annual_rate" not in FEATURE_NAMES

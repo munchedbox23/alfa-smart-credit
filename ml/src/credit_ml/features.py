@@ -11,7 +11,6 @@ NEUTRAL_COVERAGE = 1.2
 FEATURE_NAMES = [
     "log_amount",
     "term_months",
-    "annual_rate",
     "coverage_ratio",
     "coverage_known",
     "loan_to_receipts",
@@ -28,7 +27,6 @@ FEATURE_NAMES = [
 FEATURE_LABELS = {
     "log_amount": "сумма заявки",
     "term_months": "срок",
-    "annual_rate": "ставка",
     "coverage_ratio": "покрытие платежа денежным потоком",
     "coverage_known": "полнота финансовых сведений",
     "missing_count": "недостающие финансовые поля",
@@ -98,7 +96,6 @@ def feature_vector(f: Features) -> list[float]:
     row = [
         math.log10(max(f.requested_amount_kopecks, 1)),
         float(f.requested_term_months),
-        float(f.annual_rate),
         min(max(cov, -1.0), 5.0) if cov is not None else NEUTRAL_COVERAGE,
         1.0 if cov is not None else 0.0,
         loan_to_receipts,
