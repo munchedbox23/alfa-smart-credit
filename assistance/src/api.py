@@ -37,6 +37,7 @@ class ChatResponse(BaseModel):
     session_id: str
     source: str = "mock"
     tool_calls: list[str] = Field(default_factory=list)
+    evidence: dict | None = None
 
 
 def create_app(settings: Settings | None = None, assistant: Assistant | None = None) -> FastAPI:
@@ -132,7 +133,7 @@ def create_app(settings: Settings | None = None, assistant: Assistant | None = N
         Send one message through the shared assistant.
 
         Returns:
-            `dict`: Reply text, session id, mock source, and tool names used
+            `dict`: Reply text, session id, mock source, tool names and evidence of the reply
         """
         result = await agent.reply(payload.user_id, payload.message, payload.session_id)
         return asdict(result)

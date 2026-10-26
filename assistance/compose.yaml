@@ -89,12 +89,15 @@ services:
       ASSISTANCE_HOST: 0.0.0.0
       ASSISTANCE_PORT: "8001"
       # In-network addresses. Do not point these at 127.0.0.1 inside the container.
-      ASSISTANCE_LLAMA_URL: http://llm:8080
       ASSISTANCE_MCP_URL: http://mcp-tools:8002/mcp
       ASSISTANCE_MCP_TOKEN: ${ASSISTANCE_MCP_TOKEN:-}
       ASSISTANCE_MCP_TOKEN_FILE: /run/assistance/mcp-token
-      # Must match the llama-server --alias above.
+      # Must match the llama-server --alias above. For another OpenAI-compatible provider set
+      # ASSISTANCE_LLAMA_URL, ASSISTANCE_LLM_API_KEY and ASSISTANCE_MODEL (see README).
       ASSISTANCE_MODEL: ${ASSISTANCE_MODEL:-qwen3-4b}
+      ASSISTANCE_LLAMA_URL: ${ASSISTANCE_LLAMA_URL:-http://llm:8080}
+      ASSISTANCE_LLM_API_KEY: ${ASSISTANCE_LLM_API_KEY:-}
+      ASSISTANCE_LLM_CHAT_PATH: ${ASSISTANCE_LLM_CHAT_PATH:-/v1/chat/completions}
       # Must match --ctx-size above. Leave it at 8192 on a 4GB GPU.
       ASSISTANCE_CONTEXT_LENGTH: ${ASSISTANCE_CONTEXT_LENGTH:-8192}
       # Cap on one model completion. 512 is enough for a short demo answer and finishes sooner.

@@ -33,6 +33,9 @@ class Settings(BaseSettings):
     mcp_token_file: Path | None = None
     mcp_host: str = "127.0.0.1"
     mcp_port: int = Field(default=8002, ge=1, le=65535)
+    # Any OpenAI-compatible chat server works: set the URL, the key and the model name.
+    llm_api_key: SecretStr = SecretStr("")
+    llm_chat_path: str = Field(default="/v1/chat/completions", pattern=r"^/")
     model: str = "qwen3-4b"
     context_length: int = Field(default=8192, ge=4096)
     max_output_tokens: int = Field(default=768, ge=128, le=2048)

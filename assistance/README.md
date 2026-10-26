@@ -117,6 +117,19 @@ docker compose exec assistance credit-assistant --client mayak
 Ассистент: Предварительные предложения по бизнес-кредиту без залога: 800 000.00 на 24 месяца, ставка 20% годовых. Подбор не означает одобрение банка.
 ```
 
+## Другой LLM-провайдер
+
+Ассистент ходит к модели по OpenAI-совместимому API (`/v1/chat/completions` с `tools`). Чтобы вместо локального llama.cpp использовать другой сервер или платный API с открытой моделью, задайте три переменные, остальное остаётся прежним:
+
+```console
+ASSISTANCE_LLAMA_URL=https://llm.example.com   # базовый адрес без пути
+ASSISTANCE_LLM_API_KEY=секретный-ключ           # уходит как Authorization: Bearer
+ASSISTANCE_MODEL=qwen3-4b                       # имя модели у провайдера
+ASSISTANCE_LLM_CHAT_PATH=/v1/chat/completions   # если у провайдера другой путь
+```
+
+Ключ не попадает в логи и ответы. Инструменты (MCP) и данные остаются локальными, поэтому модель получает только текст диалога и результаты инструментов. Контейнер `llm` в этом случае можно не запускать: `docker compose up -d --build --no-deps mcp-tools assistance`.
+
 При сборке образа этап `test` прогоняет `pytest tests`. Если тесты падают, образ не собирается. В рабочий образ тесты и pytest не попадают.
 
 При первом запуске модель скачивается в `src/models` (около 2,5 ГБ). Повторная загрузка не нужна. Без NVIDIA: `docker compose -f compose.yaml up --build -d --wait`. Остановка: `docker compose down`.
