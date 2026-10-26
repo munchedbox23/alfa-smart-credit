@@ -1,4 +1,4 @@
-.PHONY: check frontend-check backend-check ml-check
+.PHONY: check frontend-check backend-check ml-check smoke smoke-fault
 
 UV ?= uv
 
@@ -29,3 +29,11 @@ ml-check:
 	else \
 		echo "ML is empty; checks are skipped."; \
 	fi
+
+# Шесть демо-сценариев через API; нужен запущенный стек (docker compose up -d --build) и Node 20+.
+smoke:
+	node scripts/smoke-e2e.mjs
+
+# То же и сценарий 7: на время останавливает сервис ml, затем запускает его снова.
+smoke-fault:
+	node scripts/smoke-e2e.mjs --fault 7
