@@ -44,7 +44,7 @@ services:
       # Host directory for the GGUF. Kept out of the Python image.
       - ./src/models:/models
     ports:
-      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:${ASSISTANCE_LLM_HOST_PORT:-8080}:8080"
     healthcheck:
       test: ["CMD", "curl", "--fail", "--silent", "http://127.0.0.1:8080/health"]
       interval: 5s
