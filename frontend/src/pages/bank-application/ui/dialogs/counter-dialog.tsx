@@ -28,6 +28,17 @@ interface IProps {
 
 const DEFAULT_THRESHOLD = 1.2;
 
+function pickInitialReason(item: IProps["item"], requestedAmount: number) {
+  const find = (value: string) => COUNTER_REASONS.find((entry) => entry.value === value);
+  const belowPolicy = item.coverage !== undefined && item.coverage.ratio < item.coverage.threshold;
+  const overLimit = item.personalLimit !== undefined && requestedAmount > item.personalLimit;
+
+  return (
+    find(belowPolicy ? "COUNTER_COVERAGE" : overLimit ? "COUNTER_LIMIT" : "COUNTER_OTHER") ??
+    COUNTER_REASONS[COUNTER_REASONS.length - 1]
+  );
+}
+
 export function CounterDialog(props: IProps) {
   const { item, initial, onClose } = props;
   const copy = DIALOG_COPY.counter;
@@ -40,8 +51,9 @@ export function CounterDialog(props: IProps) {
   const [amount, setAmount] = useState<number | undefined>(start?.amount ?? requestedAmount);
   const [term, setTerm] = useState<number>(start?.termMonths ?? requestedTerm);
   const [productId, setProductId] = useState<string>(start?.productId ?? item.productId);
-  const [reason, setReason] = useState(COUNTER_REASONS[0].value);
-  const [explanation, setExplanation] = useState(COUNTER_REASONS[0].explanation);
+  const initialReason = pickInitialReason(item, requestedAmount);
+  const [reason, setReason] = useState(initialReason.value);
+  const [explanation, setExplanation] = useState(initialReason.explanation);
   const [comment, setComment] = useState("");
   const [submitted, setSubmitted] = useState(false);
   const alternative = item.alternatives.find((entry) => entry.id === productId);

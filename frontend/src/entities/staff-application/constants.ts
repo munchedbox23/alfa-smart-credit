@@ -41,6 +41,7 @@ export const MANUAL_ROUTE_TITLES: Record<string, string> = {
   MISSING_FINANCIAL_DATA: "Не хватает финансовых сведений",
   NONSTANDARD_PROJECT: "Нестандартная цель",
   ML_UNAVAILABLE: "Оценка модели недоступна",
+  INFO_RECEIVED: "Клиент дополнил сведения",
   MANUAL_ROUTE_LOCKED: "Заявка закреплена за специалистом",
   BUSINESS_INACTIVE: "Бизнес не ведёт деятельность",
   CURRENT_OVERDUE: "Есть текущая просрочка",
@@ -127,5 +128,5 @@ export const EVENT_TITLES: Record<string, string> = {
   OFFER_HANDED_OFF: "Условия переданы подписанту",
   OFFER_ACCEPTED: "Условия приняты",
   CONTRACT_SIGNED: "Договор подписан",
-  FUNDS_DISBURSED_SIMULATED: "Выдача смоделирована",
+  FUNDS_DISBURSED_SIMULATED: "Выдача оформлена",
 };

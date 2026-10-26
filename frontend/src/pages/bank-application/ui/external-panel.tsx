@@ -26,10 +26,7 @@ export function ExternalPanel(props: IProps) {
 
   return (
     <WorkCard>
-      <WorkHeading
-        title="Внешние источники"
-        note="Смоделированные ЕГРЮЛ/ЕГРИП, «Прозрачный бизнес» и БКИ"
-      />
+      <WorkHeading title="Внешние источники" note="ЕГРЮЛ/ЕГРИП, «Прозрачный бизнес» и БКИ" />
       <Rows aria-label="Проверки по внешним источникам">
         {item.externalChecks.map((check) => {
           const status = STATUS[check.status];

@@ -2,6 +2,7 @@ import type { PropsWithChildren } from "react";
 
 import { Navigate, Outlet, useLocation } from "react-router-dom";
 
+import { wasSignedOutByUser } from "@entities/session";
 import { PagesEnums } from "@shared/types";
 import { PageLoader } from "@shared/ui";
 
@@ -30,7 +31,11 @@ export function AuthGuard({
       <Navigate
         to={redirectTo}
         replace
-        state={{ from: location.pathname + location.search + location.hash }}
+        state={
+          wasSignedOutByUser()
+            ? undefined
+            : { from: location.pathname + location.search + location.hash }
+        }
       />
     );
   }

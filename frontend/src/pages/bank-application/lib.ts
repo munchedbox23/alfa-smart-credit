@@ -73,7 +73,7 @@ export function buildPipeline(item: IStaffCase): IPipelineStep[] {
     case "DISBURSED":
       set(4, "done", "Приняты");
       set(5, "done", "Подписан");
-      set(6, "done", "Выдано (демо)");
+      set(6, "done", "Выдано");
       break;
     default:
       set(4, "current", "Ждём клиента");

@@ -39,7 +39,7 @@ interface IProps {
 
 export function AnnuityCalculator(props: IProps) {
   const { product, action } = props;
-  const { form, calculation, amountError, selection, setAmount, setTerm, calculate } =
+  const { form, calculation, amountError, isStale, selection, setAmount, setTerm, calculate } =
     useCreditCalculator(product);
 
   return (
@@ -103,7 +103,13 @@ export function AnnuityCalculator(props: IProps) {
           <DetailValue>{formatMoney(calculation.overpayment)}</DetailValue>
         </DetailList>
         <Container>
-          {action?.(selection)}
+          {isStale ? (
+            <Disclaimer>
+              {amountError ?? "Нажмите «Рассчитать», чтобы обновить платёж и перейти к заявке"}
+            </Disclaimer>
+          ) : (
+            action?.(selection)
+          )}
           <Disclaimer>
             Предварительный расчёт без комиссий и страхования
             <br />

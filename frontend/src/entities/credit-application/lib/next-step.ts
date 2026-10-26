@@ -31,8 +31,8 @@ function approved(application: ICreditApplication): INextStep {
     case "DISBURSED":
       return {
         tone: "done",
-        what: "Выдача смоделирована",
-        why: "Договор подписан, деньги «зачислены» на расчётный счёт (демо).",
+        what: "Выдача оформлена",
+        why: "Договор подписан, сумма зачислена на расчётный счёт.",
         action: NOTHING_REQUIRED,
         owner: "Завершено",
       };

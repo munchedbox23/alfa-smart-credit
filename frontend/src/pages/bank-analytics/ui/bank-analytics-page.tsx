@@ -114,7 +114,7 @@ export function BankAnalyticsPage() {
               <KpiNote>за {days} дней</KpiNote>
             </Kpi>
             <Kpi $tone="green">
-              <KpiLabel>Выдано (демо)</KpiLabel>
+              <KpiLabel>Выдано</KpiLabel>
               <KpiValue>
                 {data.disbursedAmount > 0 ? formatCompactMoney(data.disbursedAmount, 1) : "0 ₽"}
               </KpiValue>

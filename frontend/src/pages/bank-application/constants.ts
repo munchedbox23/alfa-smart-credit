@@ -29,7 +29,7 @@ export const CASE_COPY = {
       OFFER_PENDING: "Ждёт ответа клиента",
       OFFER_ACCEPTED: "Принято, ждёт подписи",
       SIGNED: "Подписано, готовится выдача",
-      DISBURSED: "Деньги выданы (демо)",
+      DISBURSED: "Деньги выданы",
     } as Record<string, string>,
     handOff: (from: string, to: string) => `${from} передал(а) подписание: ${to}`,
     signedBy: (name: string) => `Подписал(а): ${name}`,

@@ -19,7 +19,7 @@ export const ASSISTANT_COPY = {
     provenance: {
       bank_data: "Данные банка",
       client_input: "Вы указали",
-      bank_rules: "Правила банка (демо)",
+      bank_rules: "Правила банка",
     },
     reasons: "Почему так",
     actions: "Что можно сделать",

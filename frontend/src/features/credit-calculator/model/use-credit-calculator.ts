@@ -32,10 +32,14 @@ export function useCreditCalculator(product: ICreditProduct) {
     setParams(form);
   };
 
+  const isStale =
+    Boolean(amountError) || form.amount !== params.amount || form.term !== params.term;
+
   return {
     form,
     calculation,
     amountError,
+    isStale,
     selection: createCalculatorSelection(product, params),
     setAmount,
     setTerm,

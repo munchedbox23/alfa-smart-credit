@@ -35,5 +35,7 @@ export function useGeneratedFiles(applicationId: string) {
   return useQuery({
     queryKey: ["application-files", applicationId],
     queryFn: async ({ signal }) => (await getFiles(applicationId, signal)).map(mapFile),
+    staleTime: 0,
+    refetchOnMount: "always",
   });
 }
