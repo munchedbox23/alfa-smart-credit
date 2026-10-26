@@ -23,7 +23,6 @@ func groupDigits(v int64) string {
 	return b.String()
 }
 
-// Rubles форматирует сумму в копейках: «1 200 000,00 ₽».
 func Rubles(k money.Kopecks) string {
 	v := int64(k)
 	sign := ""

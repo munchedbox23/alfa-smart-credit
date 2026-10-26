@@ -15,7 +15,6 @@ func (r *mail) Enqueue(ctx context.Context, m domain.MailMessage) error {
 	return mapErr(err)
 }
 
-// Claim забирает одно письмо с арендой: другой процесс не отправит его, пока аренда не истекла.
 func (r *mail) Claim(ctx context.Context, now time.Time, lease time.Duration) (domain.MailMessage, error) {
 	var m domain.MailMessage
 	err := r.q.QueryRow(ctx, `UPDATE mail_outbox SET attempts = attempts + 1, next_attempt_at = $2

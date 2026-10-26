@@ -51,8 +51,6 @@ func (h *Hub) Subscribe(userID string, accept func(port.Event) bool) (<-chan por
 	return sub.ch, cancel, true
 }
 
-// Publish не блокируется: если подписчик не успевает, событие пропускается —
-// клиент всё равно периодически перечитывает данные.
 func (h *Hub) Publish(e port.Event) {
 	h.mu.Lock()
 	defer h.mu.Unlock()

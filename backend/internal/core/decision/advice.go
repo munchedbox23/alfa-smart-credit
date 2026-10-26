@@ -490,7 +490,6 @@ func Advise(in AdviceInput) Advice {
 	return adv
 }
 
-// externalBecause добавляет к причине подтверждения из внешних источников, если они что-то нашли.
 func externalBecause(checks []domain.ExternalCheck, because []string, sources ...domain.ExternalSource) []string {
 	for _, c := range checks {
 		if c.Status == domain.ExternalOK || c.Status == domain.ExternalUnavailable || !slices.Contains(sources, c.Source) {

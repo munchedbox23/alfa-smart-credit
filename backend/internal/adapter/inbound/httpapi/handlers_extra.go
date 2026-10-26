@@ -198,8 +198,6 @@ func isMultipart(r *http.Request) bool {
 	return strings.HasPrefix(r.Header.Get("Content-Type"), "multipart/form-data")
 }
 
-// readUploads читает multipart-форму: поля и файлы под ключом field. Файл читается с запасом в один байт,
-// чтобы сервис мог отличить слишком большой файл от допустимого.
 func readUploads(w http.ResponseWriter, r *http.Request, field string) (map[string]string, []service.Upload, error) {
 	r.Body = http.MaxBytesReader(w, r.Body, maxUploadBody)
 	if err := r.ParseMultipartForm(maxUploadBody); err != nil {

@@ -234,6 +234,9 @@ func Load(ctx context.Context, r port.Repos, hasher port.PasswordHasher) error {
 			}
 		}
 	}
+	if err := loadPortfolioCompanies(ctx, r, hash); err != nil {
+		return err
+	}
 	for _, m := range []struct {
 		id, phone, name, position string
 		decide, policy            bool

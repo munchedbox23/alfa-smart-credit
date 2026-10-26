@@ -69,7 +69,6 @@ type Deps struct {
 
 	DemoScenarios []domain.DemoScenario
 
-	// External необязателен: без него этап подготовки данных не обращается к внешним источникам.
 	External port.ExternalSources
 }
 

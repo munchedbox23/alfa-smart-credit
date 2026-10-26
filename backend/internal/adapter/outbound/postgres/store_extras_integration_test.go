@@ -249,7 +249,6 @@ func TestPostgresStaffWorkspace(t *testing.T) {
 		t.Fatalf("analytics = %+v %v", an, err)
 	}
 
-	// Seed повторно не откатывает версии, созданные администратором.
 	if err := seed.Load(ctx, st.Repos(), system.Bcrypt{Cost: 4}); err != nil {
 		t.Fatal(err)
 	}

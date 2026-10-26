@@ -31,8 +31,6 @@ var mailText = map[string]string{
 	NotifTechFailure:      "Автоматическая проверка заявки завершилась ошибкой.",
 }
 
-// enqueueMail ставит письмо в очередь в той же транзакции, что и уведомление. В письме нет сумм,
-// причин отказа и данных компании — только напоминание о действии и ссылка в кабинет.
 func (s *Service) enqueueMail(ctx context.Context, r port.Repos, u domain.User, n notice, notificationID string) error {
 	if !s.cfg.MailEnabled || u.Email == "" {
 		return nil
@@ -60,7 +58,6 @@ func (s *Service) enqueueMail(ctx context.Context, r port.Repos, u domain.User, 
 		NotificationID: notificationID, NextAttemptAt: now, CreatedAt: now})
 }
 
-// RunMail отправляет одно письмо из очереди. Доставка «как минимум один раз»: потерянный ответ SMTP может дать повтор.
 func (s *Service) RunMail(ctx context.Context) (bool, error) {
 	if s.Mailer == nil {
 		return false, nil

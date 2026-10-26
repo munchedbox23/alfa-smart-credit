@@ -7,8 +7,6 @@ import (
 	"github.com/munchedbox23/alfa-smart-credit/backend/internal/core/port"
 )
 
-// vetEvidence оставляет только те действия ассистента, которые каталог банка действительно допускает для компании:
-// продукт активен, сумма в пределах личного лимита, срок разрешён. Сервис ассистента этого не знает и не решает.
 func (s *Service) vetEvidence(ctx context.Context, a Actor, e *port.AssistantEvidence) *port.AssistantEvidence {
 	if e == nil || len(e.Actions) == 0 {
 		return e

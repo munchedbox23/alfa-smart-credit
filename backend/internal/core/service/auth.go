@@ -183,6 +183,8 @@ func (s *Service) Authenticate(ctx context.Context, token string) (Actor, error)
 	return actorOf(u), nil
 }
 
+func ActorOf(u domain.User) Actor { return actorOf(u) }
+
 func actorOf(u domain.User) Actor {
 	return Actor{UserID: u.ID, Role: u.Role, CompanyID: u.CompanyID,
 		CanPrepare: u.CanPrepare, CanSubmit: u.CanSubmit, CanAccept: u.CanAccept, CanSign: u.CanSign,

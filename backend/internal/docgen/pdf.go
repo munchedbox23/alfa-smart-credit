@@ -150,7 +150,6 @@ func (d Document) termRows() [][2]string {
 	return pairs
 }
 
-// Offer — индивидуальные условия, как их видит клиент перед принятием.
 func Offer(d Document) ([]byte, error) {
 	pdf := newPDF("Индивидуальные условия")
 	title(pdf, "Индивидуальные условия", "Предложение банка по заявке № "+fmt.Sprint(d.Number)+" от "+LongDate(d.Created))
@@ -175,7 +174,6 @@ func Offer(d Document) ([]byte, error) {
 	return output(pdf)
 }
 
-// Contract — проект кредитного договора с блоком подписи.
 func Contract(d Document) ([]byte, error) {
 	pdf := newPDF("Кредитный договор")
 	title(pdf, fmt.Sprintf("Кредитный договор № %d", d.Number), "Проект · "+LongDate(d.Created))
@@ -213,7 +211,6 @@ func Contract(d Document) ([]byte, error) {
 	return output(pdf)
 }
 
-// SchedulePDF — приложение «График платежей».
 func SchedulePDF(d Document, s Schedule) ([]byte, error) {
 	pdf := newPDF("График платежей")
 	title(pdf, "График платежей", fmt.Sprintf("К договору № %d · %s · %s на %s под %s", d.Number, d.Company, Rubles(d.Amount), Months(d.Months), Rate(d.Rate)))
@@ -262,7 +259,6 @@ func SchedulePDF(d Document, s Schedule) ([]byte, error) {
 	return output(pdf)
 }
 
-// ScheduleCSV — график для Excel: разделитель «;», запятая в дробной части, BOM для кириллицы.
 func ScheduleCSV(s Schedule) []byte {
 	money2 := func(k money.Kopecks) string {
 		return strings.ReplaceAll(fmt.Sprintf("%d.%02d", int64(k)/100, int64(k)%100), ".", ",")

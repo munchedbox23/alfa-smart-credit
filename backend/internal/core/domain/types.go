@@ -588,7 +588,6 @@ type ExternalFact struct {
 	Value string `json:"value"`
 }
 
-// ExternalCheck — результат запроса к смоделированному внешнему источнику по компании из снимка заявки.
 type ExternalCheck struct {
 	ID            string
 	ApplicationID string
