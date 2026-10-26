@@ -6,7 +6,7 @@ import { formatCompactMoney } from "@shared/lib";
 import { CABINET_PATHS } from "@shared/routes";
 import { ActionLink, AssistantMark } from "@shared/ui";
 
-import { ASSISTANT_COPY, type AssistantAsk, KNOWN_ASKS } from "../constants";
+import { ASSISTANT_COPY, type AssistantAsk, KNOWN_ASKS, QUICK_QUESTIONS } from "../constants";
 import { explainRecommendation, plainText } from "../lib";
 import { useAssistantChat } from "../model";
 import { EvidenceBlock } from "./evidence-block";
@@ -22,6 +22,8 @@ import {
   HeadTitle,
   Headline,
   Note,
+  QuickChip,
+  QuickRow,
   Reasons,
   ReasonsTitle,
   SendButton,
@@ -153,6 +155,17 @@ export function AssistantChat(props: IProps) {
           <div ref={endRef} />
         </Thread>
       </Chat>
+      <QuickRow aria-label="Частые вопросы">
+        {QUICK_QUESTIONS.map((item) => (
+          <QuickChip
+            key={item.question}
+            type="button"
+            onClick={() => chat.addExchange(item.question, item.answer)}
+          >
+            {item.question}
+          </QuickChip>
+        ))}
+      </QuickRow>
       <Composer onSubmit={submit}>
         <ComposerInput
           value={draft}

@@ -248,3 +248,29 @@ export const EvidenceActions = styled.div`
   display: grid;
   gap: 8px;
 `;
+
+export const QuickRow = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+`;
+
+export const QuickChip = styled.button`
+  padding: 6px 14px;
+  border: 1px solid var(--cabinet-border);
+  border-radius: 999px;
+  background: var(--cabinet-surface);
+  color: var(--cabinet-text);
+  cursor: pointer;
+  font-size: 13px;
+  line-height: 18px;
+
+  &:hover {
+    border-color: var(--cabinet-ink);
+  }
+
+  &:focus-visible {
+    outline: 3px solid var(--cabinet-accent);
+    outline-offset: 2px;
+  }
+`;
