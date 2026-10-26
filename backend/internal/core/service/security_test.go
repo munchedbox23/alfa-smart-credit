@@ -79,7 +79,7 @@ func TestLoginIsThrottled(t *testing.T) {
 	e.svc.Limiter = system.NewRateLimiterWithClock(e.clock.Now)
 	ctx := service.WithMeta(e.ctx, service.RequestMeta{IP: "198.51.100.9"})
 	var last error
-	for i := 0; i < 9; i++ {
+	for i := 0; i < 31; i++ {
 		_, last = e.svc.Login(ctx, "+79990000001", "wrong-pass1", false, nil, service.ConsentMeta{})
 	}
 	de := assertCode(t, last, "rate_limited")

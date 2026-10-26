@@ -93,7 +93,7 @@ func TestAdviceOffersCounterTermsThatPassPolicy(t *testing.T) {
 	mv := e.get(m, v.ID)
 	out, err := e.svc.Decide(e.ctx, m, service.DecideInput{ID: v.ID, ExpectedVersion: mv.Version, Outcome: domain.OutcomeApproved,
 		ReasonCode: "COUNTER_OFFER", ClientExplanation: "Платёж по запрошенным условиям слишком высок: предлагаем другой срок",
-		Amount: &t1.Amount, TermMonths: &t1.TermMonths})
+		Amount: &t1.Amount, TermMonths: &t1.TermMonths, InternalComment: "Обеспечение проверено по документам клиента"})
 	if err != nil {
 		t.Fatalf("следование рекомендации не требует обоснования: %v", err)
 	}

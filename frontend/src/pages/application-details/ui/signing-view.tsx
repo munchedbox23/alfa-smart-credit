@@ -1,5 +1,5 @@
 import type { ICreditApplication } from "@entities/credit-application";
-import { SigningAside, SigningPanel } from "@features/offer-confirmation";
+import { SigningAside, SigningPanel, TermsComparison } from "@features/offer-confirmation";
 import { PageHeading } from "@shared/ui";
 
 import { DETAILS_COPY } from "../constants";
@@ -25,6 +25,7 @@ export function SigningView(props: IProps) {
             : signing.descriptionFallback
         }
       />
+      <TermsComparison application={application} />
       <Columns>
         <SigningPanel application={application} />
         <SigningAside />

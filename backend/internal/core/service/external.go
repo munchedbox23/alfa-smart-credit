@@ -10,7 +10,7 @@ func (s *Service) checkExternal(ctx context.Context, app domain.Application, sna
 	now := s.Clock.Now()
 	checks, err := s.External.Check(ctx, snap)
 	if err != nil {
-		checks = []domain.ExternalCheck{{Source: domain.SourceRegistry, Title: "Внешние источники (демо)", Status: domain.ExternalUnavailable,
+		checks = []domain.ExternalCheck{{Source: domain.SourceRegistry, Title: "Внешние источники", Status: domain.ExternalUnavailable,
 			Summary: "Источники не ответили, данные не подтверждены", Simulated: true, CheckedAt: now}}
 	}
 	for i := range checks {

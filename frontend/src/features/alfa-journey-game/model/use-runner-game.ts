@@ -42,7 +42,7 @@ export function useRunnerGame(params: IParams) {
     const status: GameStatus =
       remainingMs <= 0
         ? "finished"
-        : stored?.paused || prefersReducedMotion()
+        : !stored || stored.paused || prefersReducedMotion()
           ? "paused"
           : "running";
 

@@ -85,10 +85,12 @@ export function ApproveDialog(props: IProps) {
                 <TileLabel>Ставка</TileLabel>
                 <TileValue>{rate}%</TileValue>
               </Tile>
-              <Tile>
-                <TileLabel>Платёж в месяц</TileLabel>
-                <TileValue>{formatRubles(Math.round(calcPayment(amount, term, rate)))}</TileValue>
-              </Tile>
+              {item.advice?.terms?.monthlyPayment !== undefined && (
+                <Tile>
+                  <TileLabel>Платёж в месяц</TileLabel>
+                  <TileValue>{formatRubles(Math.round(calcPayment(amount, term, rate)))}</TileValue>
+                </Tile>
+              )}
             </>
           )}
         </Tiles>

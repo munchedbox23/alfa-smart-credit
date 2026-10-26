@@ -20,11 +20,13 @@ import {
 } from "./styles";
 
 const ASK_QUERY = "ask";
+const APPLICATION_QUERY = "application";
 
 export function CabinetAssistantPage() {
   const { user } = useSession();
   const [searchParams] = useSearchParams();
   const offers = usePersonalOffers();
+  const applicationId = searchParams.get(APPLICATION_QUERY) ?? undefined;
 
   if (offers.isPending) {
     return <PageLoader label="Готовим ассистента…" />;
@@ -79,7 +81,8 @@ export function CabinetAssistantPage() {
           )}
         </Basis>
         <AssistantChat
-          recommendation={recommendation}
+          applicationId={applicationId}
+          recommendation={applicationId ? undefined : recommendation}
           taskTitle={task?.title}
           hasConfirmedReceipts={financials?.confirmedMonthlyReceipts !== undefined}
           initialAsk={searchParams.get(ASK_QUERY) ?? undefined}

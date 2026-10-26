@@ -159,13 +159,11 @@ export const PersonText = styled.div`
 `;
 
 export const PersonName = styled.p`
-  overflow: hidden;
   color: #fff;
   font-size: 14px;
   font-weight: 700;
   line-height: 17px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 `;
 
 export const PersonRole = styled.p`

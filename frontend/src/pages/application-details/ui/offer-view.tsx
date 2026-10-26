@@ -34,7 +34,6 @@ interface IProps {
 const ICON_SIZE = 20;
 const CHECK_SIZE = 28;
 const BACK_WIDTH = 290;
-const QUESTION_QUERY = "?ask=terms";
 
 export function OfferView(props: IProps) {
   const { application, onRefresh } = props;
@@ -55,6 +54,7 @@ export function OfferView(props: IProps) {
           title={`${handedOff.titlePrefix} подписанту`}
           description={handedOff.description}
         />
+        <TermsComparison application={application} />
         <ResultCard $tone="mint">
           <ResultIcon>
             <UiIcon name="check" size={CHECK_SIZE} />
@@ -109,7 +109,10 @@ export function OfferView(props: IProps) {
           <Muted>{offer.question.description}</Muted>
         </QuestionText>
         <QuestionAction>
-          <ActionLink to={`${CABINET_PATHS.assistant}${QUESTION_QUERY}`} block>
+          <ActionLink
+            to={`${CABINET_PATHS.assistant}?ask=terms&application=${application.id}`}
+            block
+          >
             {offer.question.action}
           </ActionLink>
         </QuestionAction>

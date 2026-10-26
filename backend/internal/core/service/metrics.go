@@ -148,15 +148,18 @@ func (s *Service) AssistantReply(ctx context.Context, a Actor, message, appID, s
 	if err := s.allow("assistant:"+a.UserID, 20, time.Minute); err != nil {
 		return port.AssistantReply{}, err
 	}
+	var appContext string
 	if appID != "" {
-		if _, err := s.GetApplication(ctx, a, appID); err != nil {
+		view, err := s.GetApplication(ctx, a, appID)
+		if err != nil {
 			return port.AssistantReply{}, err
 		}
+		appContext = assistantContext(view)
 	}
 	if s.Assistant == nil {
 		return port.AssistantReply{}, domain.Conflict("assistant_unavailable", "Ассистент пока не подключён")
 	}
-	reply, err := s.Assistant.Reply(ctx, a.UserID, message, sessionID)
+	reply, err := s.Assistant.Reply(ctx, a.UserID, withContext(appContext, message), sessionID)
 	if err != nil {
 		return reply, err
 	}

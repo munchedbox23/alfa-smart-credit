@@ -188,7 +188,7 @@ const scenarios = [
       outcome: "APPROVED",
       reason_code: "MANUAL_APPROVED",
       client_explanation: "Заявка рассмотрена специалистом банка и одобрена на запрошенных условиях.",
-      internal_comment: "",
+      internal_comment: "Обеспечение проверено по документам клиента",
       approved_terms: terms ? { amount: String(terms.amount), term_months: terms.term_months } : undefined,
     });
     check("менеджер одобряет заявку", ok(r), JSON.stringify(r.body).slice(0, 200));

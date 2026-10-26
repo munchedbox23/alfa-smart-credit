@@ -305,6 +305,7 @@ func (s *Service) RespondToInformationRequest(ctx context.Context, a Actor, in R
 		prev := app.Status
 		app.Form, app.SnapshotID = merged, snap.ID
 		app.Status, app.StatusChangedAt, app.UpdatedAt = domain.StatusManualReview, now, now
+		app.ManualRouteReason = "INFO_RECEIVED"
 		app.ProcessingStage, app.ProcessingStatus = domain.StageChecks, domain.ProcPending
 		app, err = r.Applications.Update(ctx, app, in.ExpectedVersion)
 		if err != nil {
@@ -594,7 +595,7 @@ func buildSteps(app domain.Application, dec *DecisionView, disb *DisbursementVie
 				pay.State, pay.Caption = "current", "Зачисление"
 			case domain.DisbDisbursed:
 				offer.State, offer.Caption, sign.State, sign.Caption = "done", "Условия приняты", "done", "Подписано"
-				pay.State, pay.Caption = "done", "Деньги на счёте (демо)"
+				pay.State, pay.Caption = "done", "Деньги на счёте"
 			}
 		}
 		_ = d

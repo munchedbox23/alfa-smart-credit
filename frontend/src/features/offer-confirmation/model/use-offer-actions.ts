@@ -19,6 +19,7 @@ function useApplicationMutation(
     onSuccess: (next) => {
       queryClient.setQueryData([...applicationsQueryKey, application.id], next);
       void queryClient.invalidateQueries({ queryKey: applicationsQueryKey, exact: true });
+      void queryClient.invalidateQueries({ queryKey: ["application-files", application.id] });
     },
   });
 }

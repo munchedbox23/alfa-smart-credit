@@ -54,6 +54,11 @@ export function RejectedView(props: IProps) {
               </ActionLink>
             </ButtonSlot>
             <ButtonSlot $width={BACK_WIDTH}>
+              <ActionLink to={CABINET_PATHS.offers} variant="secondary" block>
+                {rejected.newApplication}
+              </ActionLink>
+            </ButtonSlot>
+            <ButtonSlot $width={BACK_WIDTH}>
               <ActionLink to={CABINET_PATHS.applications} variant="secondary" block>
                 {DETAILS_COPY.toApplications}
               </ActionLink>

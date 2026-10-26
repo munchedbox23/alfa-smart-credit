@@ -438,7 +438,7 @@ func TestLoginRateLimitReturns429WithRetryAfter(t *testing.T) {
 	}
 	var resp *http.Response
 	var out map[string]any
-	for i := 0; i < 9; i++ {
+	for i := 0; i < 31; i++ {
 		resp, out = attempt("203.0.113.10")
 	}
 	if resp.StatusCode != http.StatusTooManyRequests || out["code"] != "rate_limited" || out["retryable"] != true {
@@ -456,7 +456,7 @@ func TestSpoofedForwardedForDoesNotBypassLimit(t *testing.T) {
 	c := newClient(t)
 	c.svc.Limiter = system.NewRateLimiter()
 	var last int
-	for i := 0; i < 12; i++ {
+	for i := 0; i < 35; i++ {
 		resp, _ := c.raw("POST", "/auth/login", "", map[string]any{"phone": "+79990000001", "password": "wrong-pass1"},
 			map[string]string{"X-Forwarded-For": fmt.Sprintf("198.51.100.%d", i+1), "CF-Connecting-IP": fmt.Sprintf("192.0.2.%d", i+1)})
 		last = resp.StatusCode

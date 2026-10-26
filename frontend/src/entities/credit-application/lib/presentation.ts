@@ -15,7 +15,7 @@ interface IViewer {
 function presentApproved(item: IApplicationListItem, viewer: IViewer): IListPresentation {
   switch (item.disbursementStatus) {
     case "DISBURSED":
-      return { label: "Выдача смоделирована", tone: "success", actionLabel: "Посмотреть итог" };
+      return { label: "Выдача оформлена", tone: "success", actionLabel: "Посмотреть итог" };
     case "OFFER_ACCEPTED":
     case "SIGNED":
       return { label: "Подписание", tone: "warning", actionLabel: "Ход выдачи" };

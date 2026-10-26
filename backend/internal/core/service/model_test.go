@@ -97,7 +97,7 @@ func TestExternalSourcesAreStoredPerSnapshotAndShownToStaff(t *testing.T) {
 			t.Fatalf("check = %+v", c)
 		}
 	}
-	if titles[domain.SourceRegistry] != "ЕГРЮЛ (демо)" || titles[domain.SourceBureau] != "БКИ (демо)" {
+	if titles[domain.SourceRegistry] != "ЕГРЮЛ" || titles[domain.SourceBureau] != "БКИ" {
 		t.Fatalf("titles = %v", titles)
 	}
 	var stage string
@@ -106,7 +106,7 @@ func TestExternalSourcesAreStoredPerSnapshotAndShownToStaff(t *testing.T) {
 			stage = st.Summary
 		}
 	}
-	if !strings.Contains(stage, "опрошено внешних источников (демо): 3") {
+	if !strings.Contains(stage, "опрошено внешних источников: 3") {
 		t.Fatalf("этап подготовки должен упоминать источники: %q", stage)
 	}
 	if client := e.get(e.client(seed.UserVertikal), v.ID); client.Internal != nil {
@@ -144,7 +144,7 @@ func TestStopFactorReasonsQuoteTheExternalSource(t *testing.T) {
 	for _, it := range iv.Advice.Items {
 		if it.Code == "BUSINESS_INACTIVE" {
 			for _, b := range it.Because {
-				found = found || strings.Contains(b, "ЕГРЮЛ (демо)")
+				found = found || strings.Contains(b, "ЕГРЮЛ")
 			}
 		}
 	}

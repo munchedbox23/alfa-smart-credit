@@ -7,6 +7,7 @@ import { setUnauthorizedHandler } from "@shared/api";
 import { getCurrentUser, logout } from "../api";
 import { mapUser } from "../lib";
 import { type ISessionContext, SessionContext } from "./session-context";
+import { setSignedOutByUser } from "./sign-out-flag";
 import type { ISessionUser, SessionStatus } from "./types";
 
 export function SessionProvider({ children }: PropsWithChildren) {
@@ -39,6 +40,7 @@ export function SessionProvider({ children }: PropsWithChildren) {
 
   const signIn = useCallback(
     (nextUser: ISessionUser) => {
+      setSignedOutByUser(false);
       queryClient.clear();
       setUser(nextUser);
       setStatus("authenticated");
@@ -47,6 +49,7 @@ export function SessionProvider({ children }: PropsWithChildren) {
   );
 
   const signOut = useCallback(() => {
+    setSignedOutByUser(true);
     void logout().finally(clearLocalSession);
   }, [clearLocalSession]);
 

@@ -71,7 +71,10 @@ export function ReviewStep(props: IProps) {
 
   const rows: { label: string; value: string }[] = [
     { label: review.rows.company, value: `${user.companyName} · ${review.fromProfile}` },
-    { label: review.rows.representative, value: `${user.fullName} · ${review.rightConfirmed}` },
+    {
+      label: review.rows.representative,
+      value: `${user.fullName} · ${canSubmit ? review.rightConfirmed : review.rightMissing}`,
+    },
     { label: review.rows.product, value: getProductTitle(product, "form") },
     ...(need ? [{ label: review.rows.need, value: need }] : []),
     { label: review.rows.request, value: describeRequest(form) },

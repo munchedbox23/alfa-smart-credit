@@ -367,7 +367,7 @@ paths:
     parameters: [ { name: id, in: path, required: true, schema: { type: string } }, { name: kind, in: path, required: true, schema: { type: string, enum: [terms, contract, schedule, schedule-csv] } } ]
     get:
       summary: Сформировать и отдать файл
-      description: "Договор доступен после принятия условий; график — только для аннуитетных продуктов. Документы синтетические и не имеют юридической силы."
+      description: "Проект договора доступен сразу после одобрения; график — только для аннуитетных продуктов. Документы синтетические и не имеют юридической силы."
       responses: { '200': { description: "application/pdf или text/csv (UTF-8 с BOM, разделитель `;`)" }, '409': { $ref: '#/components/responses/Err' } }
   /assistant/history:
     get: { summary: "История диалога с ассистентом (последние 60 сообщений) и идентификатор сессии", responses: { '200': { description: "{items:[{id,role,text,source,evidence,created_at}], session_id}" } } }
