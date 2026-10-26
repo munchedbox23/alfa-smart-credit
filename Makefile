@@ -1,4 +1,4 @@
-.PHONY: check frontend-check backend-check ml-check
+.PHONY: check frontend-check backend-check ml-check smoke smoke-fault
 
 UV ?= uv
 
@@ -6,7 +6,12 @@ check: frontend-check backend-check ml-check
 
 frontend-check:
 	@if [ -f frontend/package.json ]; then \
-		npm --prefix frontend run check; \
+		npm --prefix frontend run typecheck && \
+		npm --prefix frontend run lint && \
+		npm --prefix frontend run lint:styles && \
+		npm --prefix frontend run format:check && \
+		npm --prefix frontend test -- --runInBand && \
+		npm --prefix frontend run build; \
 	else \
 		echo "Frontend is empty; checks are skipped."; \
 	fi
@@ -24,3 +29,9 @@ ml-check:
 	else \
 		echo "ML is empty; checks are skipped."; \
 	fi
+
+smoke:
+	node scripts/smoke-e2e.mjs
+
+smoke-fault:
+	node scripts/smoke-e2e.mjs --fault 7

@@ -1,0 +1,15 @@
+@import url("@alfalab/core-components-vars/colors-bluetint.css");
+@import url("@alfalab/core-components-vars/border-radius.css");
+@import url("@alfalab/core-components-vars/gaps.css");
+@import url("@alfalab/core-components-vars/shadows-bluetint.css");
+@import url("@alfalab/core-components-vars/typography-vars.css");
+@import url("@alfalab/core-components-vars/common.css");
+@import url("./cabinet.css");
+@import url("./bank.css");
+
+:root {
+  --app-font-size: 1rem;
+  --app-line-height: 1.5;
+  --app-content-max-width: 1440px;
+  --app-page-padding: clamp(20px, 4.444vw, 64px);
+}

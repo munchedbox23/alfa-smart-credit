@@ -1,0 +1,282 @@
+# Сторонние компоненты
+
+## assistance
+
+Модуль `assistance` использует следующие сторонние компоненты. Лицензии и
+уведомления правообладателей доступны по ссылкам. Точные версии Python-пакетов
+закреплены в `assistance/uv.lock`. Исходные лицензии сохраняют силу при распространении.
+
+### Прямые зависимости приложения
+
+| Компонент | Назначение | Лицензия и источник |
+|---|---|---|
+| FastAPI | HTTP API ассистента | MIT: https://github.com/fastapi/fastapi/blob/master/LICENSE |
+| HTTPX | HTTP-запросы к llama-server и MCP | BSD-3-Clause: https://github.com/encode/httpx/blob/master/LICENSE.md |
+| MCP Python SDK | MCP-клиент и stateless сервер через Streamable HTTP | MIT: https://github.com/modelcontextprotocol/python-sdk/blob/main/LICENSE |
+| Pydantic | Схемы и проверка входных данных | MIT: https://github.com/pydantic/pydantic/blob/main/LICENSE |
+| pydantic-settings | Настройки из окружения | MIT: https://github.com/pydantic/pydantic-settings/blob/main/LICENSE |
+| Uvicorn | ASGI-сервер | BSD-3-Clause: https://github.com/encode/uvicorn/blob/main/LICENSE.md |
+| Starlette | HTTP-приложение и middleware MCP | BSD-3-Clause: https://github.com/encode/starlette/blob/main/LICENSE.md |
+
+### Разработка и сборка
+
+| Компонент | Назначение | Лицензия и источник |
+|---|---|---|
+| pytest | Тесты | MIT: https://github.com/pytest-dev/pytest/blob/main/LICENSE |
+| pytest-asyncio | Асинхронные тесты | Apache-2.0: https://github.com/pytest-dev/pytest-asyncio/blob/main/LICENSE |
+| Ruff | Проверка стиля и форматирование | MIT: https://github.com/astral-sh/ruff/blob/main/LICENSE |
+| uv | Разрешение зависимостей и запуск | Apache-2.0 OR MIT: https://github.com/astral-sh/uv/blob/main/LICENSE-APACHE и https://github.com/astral-sh/uv/blob/main/LICENSE-MIT |
+| setuptools | Сборка Python-пакета | MIT: https://github.com/pypa/setuptools/blob/main/LICENSE |
+| Python | Среда исполнения, включая базовый Docker-образ Python | PSF-2.0 и сопутствующие уведомления: https://docs.python.org/3/license.html |
+
+### Внешний runtime и модель
+
+| Компонент | Использование | Лицензия и источник |
+|---|---|---|
+| llama.cpp b11870 | Отдельный llama-server, HTTP API; образы ghcr.io/ggml-org/llama.cpp:server-b11870 и server-cuda-b11870 | MIT: https://github.com/ggml-org/llama.cpp/blob/master/LICENSE; Docker: https://github.com/ggml-org/llama.cpp/blob/master/docs/docker.md |
+| Qwen3-4B, Qwen3-4B-Q4_K_M.gguf | Модель диалога и вызова инструментов; официальное квантование Q4_K_M | Apache-2.0: https://huggingface.co/Qwen/Qwen3-4B/blob/main/LICENSE; GGUF: https://huggingface.co/Qwen/Qwen3-4B-GGUF |
+| NVIDIA CUDA runtime | Необязательный GPU-вариант официального образа llama.cpp | Условия NVIDIA: https://docs.nvidia.com/cuda/eula/ |
+
+llama-server запускается отдельно от Python-сервисов. Теги официальных образов
+проверены в GHCR; оба соответствуют commit 74bca3950054eed1795f525cb9cf06bfe796492d.
+Веса Qwen скачиваются в `assistance/src/models` и подключаются только для чтения.
+Они не включены в Python-пакет и Docker-образ assistance и не загружаются при сборке.
+API и MCP используют один Python-образ в разных контейнерах.
+Облачные inference API не используются.
+
+### Данные и смоделированные интеграции
+
+- 7 клиентских профилей для 5 компаний и 7 кредитных продуктов перенесены из синтетических фикстур этого же проекта: `backend/internal/seed/seed.go` на `origin/release/1.0.0`, commit `e2004e76e7861df15d2dc6ce05c20d509162e936`.
+- Денежные поля локальных фикстур приведены к строкам рублей с двумя знаками после точки. Остальные условия продуктов и данные профилей сохранены.
+- Локальные JSON-фикстуры воспроизводят профиль банка, финансовые показатели, персональные лимиты и каталог. Их происхождение не означает подключение к корпоративным системам Альфа-Банка.
+- MCP-инструменты `check_credit_data` и `get_credit_offers` смоделированы локально. Проверки и подбор предложений используют демонстрационные правила. Результаты маркируются `source: mock`. Оценка вероятности одобрения и витрина предложений на сайте идут из отдельного модуля `ml` (см. раздел ниже), а не из инструментов ассистента.
+- Реальные клиентские данные, сторонние датасеты, БКИ, ФНС и платные API не используются. Модели модуля `ml` обучены на 50 синтетических строках и не являются моделью кредитного риска.
+- Реальные сетевые вызовы в демо идут к отдельно запущенным llama-server и MCP. MCP передает результаты локальных заглушек. Сетевое разделение сервисов не означает подключение к банку или внешнему ML. Go подключается к `assistance /chat` через необязательный HTTP-адаптер (`ASSISTANT_BASE_URL`); без него используется локальная заглушка.
+
+### Зафиксированные Python-пакеты
+
+Список получен из metadata установленного окружения по `assistance/uv.lock`. pywin32 используется только в Windows. Исходные license-файлы находятся в dist-info пакетов и сохраняются при установке зависимостей в контейнер.
+
+| Пакет | Версия | Лицензия из metadata пакета |
+|---|---|---|
+| annotated-doc | 0.0.5 | MIT |
+| annotated-types | 0.8.0 | MIT |
+| anyio | 4.15.1 | MIT |
+| attrs | 26.1.0 | MIT |
+| certifi | 2026.10.23 | MPL-2.0 |
+| cffi | 2.1.1 | MIT-0 |
+| click | 8.5.0 | BSD-3-Clause |
+| colorama | 0.4.6 | BSD, см. LICENSE.txt пакета |
+| cryptography | 50.0.2 | Apache-2.0 OR BSD-3-Clause |
+| fastapi | 0.162.0 | MIT |
+| h11 | 0.16.0 | MIT |
+| httpcore | 1.0.9 | BSD-3-Clause |
+| httpx | 0.28.1 | BSD-3-Clause |
+| httpx-sse | 0.4.3 | MIT |
+| idna | 3.20 | BSD-3-Clause |
+| iniconfig | 2.3.1 | MIT |
+| jsonschema | 4.26.0 | MIT |
+| jsonschema-specifications | 2025.9.1 | MIT |
+| mcp | 1.30.0 | MIT |
+| opentelemetry-api | 1.45.1 | Apache-2.0 |
+| packaging | 26.3 | Apache-2.0 OR BSD-2-Clause |
+| pluggy | 1.7.0 | MIT |
+| pycparser | 3.12 | BSD-3-Clause |
+| pydantic | 2.14.1 | MIT |
+| pydantic-settings | 2.16.1 | MIT |
+| pydantic_core | 2.50.1 | MIT |
+| Pygments | 2.21.0 | BSD-2-Clause |
+| PyJWT | 2.15.1 | MIT |
+| pytest | 9.1.1 | MIT |
+| pytest-asyncio | 1.4.0 | Apache-2.0 |
+| python-dotenv | 1.2.4 | BSD-3-Clause |
+| python-multipart | 0.0.32 | Apache-2.0 |
+| pywin32 | 312 | Python Software Foundation License |
+| referencing | 0.37.0 | MIT |
+| rpds-py | 2026.9.1 | MIT |
+| ruff | 0.17.2 | MIT |
+| sse-starlette | 3.5.1 | BSD-3-Clause |
+| starlette | 1.10.0 | BSD-3-Clause |
+| typing-inspection | 0.4.4 | MIT |
+| typing_extensions | 4.16.0 | PSF-2.0 |
+| uvicorn | 0.54.0 | BSD-3-Clause |
+
+Сборка и запуск дополнительно используют uv 0.13.5 (MIT OR Apache-2.0) и setuptools (MIT), указанные выше. Для распространяемой сборки сохраняйте исходные лицензии и уведомления, поставляемые с пакетами.
+
+## ml
+
+Модуль `ml` (демонстрационные модели одобрения и ранжирования витрины) использует следующие сторонние компоненты. Точные версии закреплены в `ml/uv.lock`. Обучающие данные в `ml/data` синтетические и воспроизводятся командой `credit-ml data`; внешних наборов данных и предобученных весов нет. Исходные лицензии сохраняют силу при распространении.
+
+### Прямые зависимости приложения
+
+| Компонент | Назначение | Лицензия и источник |
+|---|---|---|
+| scikit-learn | Логистические регрессии, метрики | BSD-3-Clause: https://github.com/scikit-learn/scikit-learn/blob/main/COPYING |
+| NumPy | Числовые массивы | BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0: https://github.com/numpy/numpy/blob/main/LICENSE.txt |
+| FastAPI | HTTP API сервиса | MIT: https://github.com/fastapi/fastapi/blob/master/LICENSE |
+| Pydantic | Контракты запросов и ответов | MIT: https://github.com/pydantic/pydantic/blob/main/LICENSE |
+| pydantic-settings | Настройки `ML_*` из окружения | MIT: https://github.com/pydantic/pydantic-settings/blob/main/LICENSE |
+| Uvicorn | ASGI-сервер | BSD-3-Clause: https://github.com/encode/uvicorn/blob/main/LICENSE.md |
+
+### Разработка и сборка
+
+| Компонент | Назначение | Лицензия и источник |
+|---|---|---|
+| pytest | Тесты | MIT: https://github.com/pytest-dev/pytest/blob/main/LICENSE |
+| HTTPX | Тестовый клиент FastAPI | BSD-3-Clause: https://github.com/encode/httpx/blob/master/LICENSE.md |
+| Ruff | Линтер и форматирование | MIT: https://github.com/astral-sh/ruff/blob/main/LICENSE |
+| uv | Установка по lock-файлу | MIT OR Apache-2.0: https://github.com/astral-sh/uv |
+
+### Зафиксированные Python-пакеты
+
+| Пакет | Версия | Лицензия из metadata пакета |
+|---|---|---|
+| annotated-doc | 0.0.5 | MIT |
+| annotated-types | 0.8.0 | MIT |
+| anyio | 4.15.1 | MIT |
+| certifi | 2026.10.23 | MPL-2.0 |
+| click | 8.5.0 | BSD-3-Clause |
+| fastapi | 0.162.0 | MIT |
+| h11 | 0.16.0 | MIT |
+| httpcore | 1.0.9 | BSD-3-Clause |
+| httpx | 0.28.1 | BSD-3-Clause |
+| idna | 3.20 | BSD-3-Clause |
+| iniconfig | 2.3.1 | MIT |
+| joblib | 1.6.0 | BSD-3-Clause |
+| numpy | 2.5.4 | BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0 |
+| packaging | 26.3 | Apache-2.0 OR BSD-2-Clause |
+| pluggy | 1.7.0 | MIT |
+| pydantic | 2.14.1 | MIT |
+| pydantic-core | 2.50.1 | MIT |
+| pydantic-settings | 2.16.1 | MIT |
+| pygments | 2.21.0 | BSD-2-Clause |
+| pytest | 9.1.1 | MIT |
+| python-dotenv | 1.2.4 | BSD-3-Clause |
+| ruff | 0.17.2 | MIT |
+| scikit-learn | 1.9.1 | BSD-3-Clause |
+| scipy | 1.18.1 | BSD-3-Clause |
+| starlette | 1.10.0 | BSD-3-Clause |
+| threadpoolctl | 3.7.0 | BSD-3-Clause |
+| typing-extensions | 4.16.0 | PSF-2.0 |
+| typing-inspection | 0.4.4 | MIT |
+| uvicorn | 0.54.0 | BSD-3-Clause |
+
+Для распространяемой сборки сохраняйте исходные лицензии и уведомления, поставляемые с пакетами.
+
+## frontend
+
+Веб-интерфейс на React и TypeScript. Точные версии закреплены в `frontend/package-lock.json`, версия Node.js — в `engines` файла `frontend/package.json`. Ниже прямые зависимости и их лицензии из metadata пакетов. Дизайн-токены и иллюстрации выполнены для проекта; логотип и фирменные цвета Альфа-Банка использованы с разрешения организаторов хакатона.
+
+### Прямые зависимости приложения
+
+| Пакет | Версия | Лицензия |
+|---|---|---|
+| @alfalab/core-components-button | 13.2.4 | MIT |
+| @alfalab/core-components-input | 17.2.2 | MIT |
+| @alfalab/core-components-spinner | 6.0.9 | MIT |
+| @alfalab/core-components-typography | 6.0.13 | MIT |
+| @alfalab/core-components-vars | 11.4.1 | MIT |
+| @fontsource/inter | 5.3.0 | OFL-1.1 |
+| @tanstack/react-query | 5.104.5 | MIT |
+| axios | 1.20.0 | MIT |
+| react | 19.3.1 | MIT |
+| react-dom | 19.3.1 | MIT |
+| react-error-boundary | 6.1.6 | MIT |
+| react-router-dom | 7.18.4 | MIT |
+| styled-components | 6.6.0 | MIT |
+| zustand | 5.0.16 | MIT |
+
+### Разработка и сборка
+
+| Пакет | Версия | Лицензия |
+|---|---|---|
+| @eslint/js | 10.0.1 | MIT |
+| @pmmmwh/react-refresh-webpack-plugin | 0.6.3 | MIT |
+| @svgr/webpack | 8.1.0 | MIT |
+| @swc/core | 1.16.20 | Apache-2.0 |
+| @swc/jest | 0.2.39 | MIT |
+| @testing-library/dom | 10.4.2 | MIT |
+| @testing-library/jest-dom | 7.0.1 | MIT |
+| @testing-library/react | 16.3.3 | MIT |
+| @trivago/prettier-plugin-sort-imports | 6.0.2 | Apache-2.0 |
+| @types/jest | 30.0.0 | MIT |
+| @types/node | 24.19.2 | MIT |
+| @types/react | 19.3.0 | MIT |
+| @types/react-dom | 19.3.0 | MIT |
+| @types/webpack-bundle-analyzer | 4.7.0 | MIT |
+| css-loader | 7.1.5 | MIT |
+| css-minimizer-webpack-plugin | 8.0.0 | MIT |
+| dotenv | 18.0.9 | BSD-2-Clause |
+| eslint | 10.13.0 | MIT |
+| eslint-config-prettier | 10.1.8 | MIT |
+| eslint-plugin-react-hooks | 7.1.1 | MIT |
+| eslint-plugin-react-refresh | 0.5.7 | MIT |
+| fork-ts-checker-webpack-plugin | 9.1.0 | MIT |
+| globals | 17.13.0 | MIT |
+| html-webpack-plugin | 5.6.8 | MIT |
+| husky | 9.1.7 | MIT |
+| identity-obj-proxy | 3.0.0 | MIT |
+| jest | 30.5.2 | MIT |
+| jest-environment-jsdom | 30.5.2 | MIT |
+| mini-css-extract-plugin | 2.10.2 | MIT |
+| postcss-styled-syntax | 0.7.4 | MIT |
+| prettier | 3.9.10 | MIT |
+| react-refresh | 0.19.0 | MIT |
+| style-loader | 4.0.0 | MIT |
+| stylelint | 17.16.0 | MIT |
+| stylelint-config-standard | 40.0.0 | MIT |
+| swc-loader | 0.2.7 | MIT |
+| terser-webpack-plugin | 5.6.1 | MIT |
+| tsx | 4.23.15 | MIT |
+| typescript | 6.0.3 | Apache-2.0 |
+| typescript-eslint | 8.72.0 | MIT |
+| webpack | 5.112.2 | MIT |
+| webpack-bundle-analyzer | 5.4.0 | MIT |
+| webpack-cli | 7.2.3 | MIT |
+| webpack-dev-server | 6.1.0 | MIT |
+
+## backend
+
+| Компонент | Назначение | Лицензия и источник |
+|---|---|---|
+| fpdf (go-pdf) | Генерация PDF: условия, договор, график платежей | MIT: https://github.com/go-pdf/fpdf/blob/main/LICENSE |
+| DejaVu Sans и DejaVu Sans Bold | Шрифт в PDF (кириллица), встроен в бинарный файл | Bitstream Vera License и общественное достояние для изменений DejaVu: `backend/internal/docgen/fonts/LICENSE-DejaVu` |
+| Mailpit | Необязательный перехватчик писем для демонстрации (профиль `mail`) | MIT: https://github.com/axllent/mailpit/blob/develop/LICENSE |
+
+### Go-модули
+
+Версии закреплены в `backend/go.mod` и `backend/go.sum`, язык Go 1.27.3 (BSD-3-Clause: https://go.dev/LICENSE).
+
+| Модуль | Версия | Лицензия |
+|---|---|---|
+| github.com/jackc/pgx/v5 | 5.11.0 | MIT |
+| github.com/jackc/pgpassfile | 1.0.0 | MIT |
+| github.com/jackc/pgservicefile | 0.0.0-20240606120523 | MIT |
+| github.com/jackc/puddle/v2 | 2.2.2 | MIT |
+| github.com/go-pdf/fpdf | 0.9.0 | MIT |
+| golang.org/x/crypto | 0.58.0 | BSD-3-Clause |
+| golang.org/x/sync | 0.24.0 | BSD-3-Clause |
+| golang.org/x/text | 0.43.0 | BSD-3-Clause |
+
+### Docker-образы
+
+| Образ | Назначение | Лицензия |
+|---|---|---|
+| postgres:17-alpine | База данных | PostgreSQL License |
+| nginx (alpine) | Раздача сайта и прокси API | BSD-2-Clause |
+| python:3.12-slim | Сервисы `ml` и `assistance` | PSF-2.0 |
+| ghcr.io/ggml-org/llama.cpp:server-b11870 | Запуск модели Qwen3-4B | MIT |
+| cloudflare/cloudflared:2025.2.1 | Публичная ссылка на демонстрационный стенд | Apache-2.0 |
+| axllent/mailpit | Перехват писем в демонстрации (профиль `mail`) | MIT |
+
+### Смоделированные интеграции backend
+
+Проверки по внешним источникам выполняет локальный мок `backend/internal/adapter/outbound/external`. Он не обращается к сети и не использует реальные данные: ответы детерминированно выводятся из профиля компании в снимке заявки, а в карточке сотрудника об этом сказано в примечании.
+
+| Источник в кабинете сотрудника | Что моделируется | Реальная интеграция |
+|---|---|---|
+| ЕГРЮЛ / ЕГРИП | Статус и дата регистрации, вид деятельности (ОКВЭД), условный ОГРН/ОГРНИП | Не подключена |
+| ФНС «Прозрачный бизнес» | Признаки риска: адрес, налоговая задолженность, приостановление операций | Не подключена |
+| БКИ | Кредитная история: просрочки за 24 месяца, платежи по обязательствам | Не подключена |
+| Электронная почта | Письма уходят на SMTP; для демонстрации используется Mailpit | Реальный SMTP не требуется |
+| Подпись и выдача | Подписание договора и зачисление денег моделируются без реальных операций | Не подключены |

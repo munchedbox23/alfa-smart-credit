@@ -1,0 +1,98 @@
+# Запуск всего: docker compose up -d --build
+# Открыть: http://localhost:${WEB_PORT:-8081}
+# Публичная ссылка через Cloudflare Tunnel: docker compose --profile tunnel up -d
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: credit
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-credit}
+      POSTGRES_DB: credit
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U credit -d credit"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    mem_limit: 512m
+
+  ml:
+    build: ./ml
+    restart: unless-stopped
+    environment:
+      ML_HOST: 0.0.0.0
+      ML_PORT: "8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    mem_limit: 512m
+
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      ml:
+        condition: service_healthy
+    environment:
+      HTTP_ADDR: ":8080"
+      DATABASE_URL: postgres://credit:${POSTGRES_PASSWORD:-credit}@db:5432/credit?sslmode=disable
+      # MODEL: ML оценивает каждую заявку, витрина ранжируется ML. RULES_ONLY: ML только для витрины.
+      ASSESSMENT_MODE: ${ASSESSMENT_MODE:-MODEL}
+      ML_BASE_URL: ${ML_BASE_URL:-http://ml:8000}
+      ASSISTANT_BASE_URL: ${ASSISTANT_BASE_URL:-}
+      ASSISTANT_TIMEOUT_SECONDS: ${ASSISTANT_TIMEOUT_SECONDS:-30}
+      AUTO_MIGRATE: "true"
+      SEED_DEMO: "true"
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_FROM: ${SMTP_FROM:-kabinet@alfa-demo.local}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_STARTTLS: ${SMTP_STARTTLS:-false}
+      PUBLIC_URL: ${PUBLIC_URL:-http://localhost:8081}
+    mem_limit: 512m
+
+  mailpit:
+    profiles: ["mail"]
+    image: axllent/mailpit:v1.21.8
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8025:8025"
+    mem_limit: 128m
+
+  frontend:
+    build: ./frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "${WEB_BIND:-127.0.0.1}:${WEB_PORT:-8081}:80"
+    mem_limit: 256m
+
+  # Временная ссылка *.trycloudflare.com без аккаунта: docker compose --profile tunnel up -d
+  tunnel:
+    profiles: ["tunnel"]
+    image: cloudflare/cloudflared:2025.2.1
+    restart: unless-stopped
+    command: tunnel --no-autoupdate --url http://frontend:80
+    depends_on:
+      - frontend
+
+  tunnel-domain:
+    profiles: ["domain"]
+    image: cloudflare/cloudflared:2025.2.1
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}
+    depends_on:
+      - frontend
+
+volumes:
+  pgdata:

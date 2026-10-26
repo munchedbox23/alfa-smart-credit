@@ -1,0 +1,2 @@
+export const NOTIFICATIONS_PAGE_SIZE = 8;
+export const UNREAD_REFRESH_MS = 30_000;

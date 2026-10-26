@@ -1,0 +1,36 @@
+@import url("./reset.css");
+@import url("./variables/variables.css");
+
+html {
+  color-scheme: light;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  min-width: 320px;
+  background-color: var(--color-light-base-bg-primary);
+  color: var(--color-light-text-primary);
+  font-family: var(--font-family);
+  font-size: var(--app-font-size);
+  line-height: var(--app-line-height);
+}
+
+#root {
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+a:not([class]) {
+  color: var(--color-light-text-info);
+  text-underline-offset: 0.15em;
+}
+
+a:not([class]):hover {
+  color: var(--color-light-text-info-hover);
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus-color);
+  outline-offset: 2px;
+}

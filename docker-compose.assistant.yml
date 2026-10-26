@@ -1,0 +1,9 @@
+include:
+  - path: assistance/compose.yaml
+    project_directory: assistance
+
+services:
+  backend:
+    environment:
+      ASSISTANT_BASE_URL: ${ASSISTANT_BASE_URL:-http://assistance:8001}
+      ASSISTANT_TIMEOUT_SECONDS: ${ASSISTANT_TIMEOUT_SECONDS:-120}

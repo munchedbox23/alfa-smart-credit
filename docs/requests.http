@@ -1,0 +1,249 @@
+# Основной сценарий через API для VS Code REST Client и IntelliJ HTTP Client.
+# Выполняйте запросы сверху вниз: сессия хранится в cookie, значения (тип документа, id и версия заявки) подставляются из ответов.
+# Суммы в копейках строкой: 120000000 = 1 200 000 ₽.
+
+@base_url = http://localhost:8081
+@client_phone = +79990000006
+@staff_phone = +79990000101
+@password = demo1234
+
+
+### 1. Служебное (без входа)
+
+### Здоровье сервиса
+GET {{base_url}}/api/v1/healthz
+Origin: {{base_url}}
+
+### OpenAPI
+GET {{base_url}}/api/v1/openapi.yaml
+Origin: {{base_url}}
+
+### Демо-профили
+GET {{base_url}}/api/v1/demo-profiles
+Origin: {{base_url}}
+
+### Демо-сценарии
+GET {{base_url}}/api/v1/demo-scenarios
+Origin: {{base_url}}
+
+### Каталог продуктов
+GET {{base_url}}/api/v1/catalog
+Origin: {{base_url}}
+
+### Документ о персональных данных (сохраняет тип и версию)
+# @name privacy
+GET {{base_url}}/api/v1/documents/privacy
+Origin: {{base_url}}
+
+### 2. Клиент: вход и подача заявки
+
+### Вход клиента (Иван Петров, подписант)
+POST {{base_url}}/api/v1/auth/login
+Content-Type: application/json
+Origin: {{base_url}}
+
+{
+  "phone": "{{client_phone}}",
+  "password": "{{password}}",
+  "remember": false,
+  "consent": {
+    "document_type": "{{privacy.response.body.type}}",
+    "document_version": "{{privacy.response.body.version}}"
+  }
+}
+
+### Кто я
+GET {{base_url}}/api/v1/me
+Origin: {{base_url}}
+
+### Персональные предложения
+GET {{base_url}}/api/v1/offers
+Origin: {{base_url}}
+
+### Создать заявку (черновик)
+# @name created
+POST {{base_url}}/api/v1/applications
+Content-Type: application/json
+Origin: {{base_url}}
+
+{
+  "product_id": "credit_unsecured",
+  "values": {
+    "need_purpose": "OTHER",
+    "requested_amount": "120000000",
+    "requested_term_months": 24,
+    "not_urgent": true,
+    "need_text": "Покупка оборудования для новой пекарни"
+  }
+}
+
+### Отправить заявку
+POST {{base_url}}/api/v1/applications/{{created.response.body.id}}/submit
+Content-Type: application/json
+Origin: {{base_url}}
+
+{
+  "expected_version": {{created.response.body.application_version}}
+}
+
+### Статус заявки
+GET {{base_url}}/api/v1/applications/{{created.response.body.id}}
+Origin: {{base_url}}
+
+### Выход
+POST {{base_url}}/api/v1/auth/logout
+Origin: {{base_url}}
+
+### 3. Сотрудник банка: рассмотрение
+
+### Вход сотрудника (Ирина Менеджерова)
+POST {{base_url}}/api/v1/auth/login
+Content-Type: application/json
+Origin: {{base_url}}
+
+{
+  "phone": "{{staff_phone}}",
+  "password": "{{password}}",
+  "remember": false
+}
+
+### Очередь: на рассмотрении
+GET {{base_url}}/api/v1/manager/applications/page?group=review&size=50
+Origin: {{base_url}}
+
+### Взять в работу
+POST {{base_url}}/api/v1/manager/applications/{{created.response.body.id}}/claim
+Content-Type: application/json
+Origin: {{base_url}}
+
+{}
+
+### Карточка заявки (рекомендация, проверки, внешние источники)
+GET {{base_url}}/api/v1/applications/{{created.response.body.id}}
+Origin: {{base_url}}
+
+### Решение: одобрить
+POST {{base_url}}/api/v1/manager/applications/{{created.response.body.id}}/decision
+Content-Type: application/json
+Origin: {{base_url}}
+
+{
+  "expected_version": {{created.response.body.application_version}},
+  "outcome": "APPROVED",
+  "reason_code": "MANAGER_APPROVED",
+  "client_explanation": "Заявка рассмотрена специалистом банка и одобрена.",
+  "internal_comment": "Платёж укладывается в поток.",
+  "approved_terms": {
+    "amount": "120000000",
+    "term_months": 24
+  }
+}
+
+### Очередь: ждут клиента
+GET {{base_url}}/api/v1/manager/applications/page?group=client&size=50
+Origin: {{base_url}}
+
+### Аналитика
+GET {{base_url}}/api/v1/manager/analytics
+Origin: {{base_url}}
+
+### Версии политики
+GET {{base_url}}/api/v1/manager/policies
+Origin: {{base_url}}
+
+### Продукты
+GET {{base_url}}/api/v1/manager/products
+Origin: {{base_url}}
+
+### Выход
+POST {{base_url}}/api/v1/auth/logout
+Origin: {{base_url}}
+
+### 4. Клиент: условия, подпись и общение
+
+### Вход клиента ещё раз (после решения банка)
+POST {{base_url}}/api/v1/auth/login
+Content-Type: application/json
+Origin: {{base_url}}
+
+{
+  "phone": "{{client_phone}}",
+  "password": "{{password}}",
+  "remember": false,
+  "consent": {
+    "document_type": "{{privacy.response.body.type}}",
+    "document_version": "{{privacy.response.body.version}}"
+  }
+}
+
+### Статус заявки
+GET {{base_url}}/api/v1/applications/{{created.response.body.id}}
+Origin: {{base_url}}
+
+### События заявки
+GET {{base_url}}/api/v1/applications/{{created.response.body.id}}/events
+Origin: {{base_url}}
+
+### Принять условия
+POST {{base_url}}/api/v1/applications/{{created.response.body.id}}/offer/accept
+Content-Type: application/json
+Origin: {{base_url}}
+
+{}
+
+### Подписать договор
+POST {{base_url}}/api/v1/applications/{{created.response.body.id}}/offer/sign
+Content-Type: application/json
+Origin: {{base_url}}
+
+{}
+
+### Документы банка по заявке
+GET {{base_url}}/api/v1/applications/{{created.response.body.id}}/files
+Origin: {{base_url}}
+
+### Условия PDF
+GET {{base_url}}/api/v1/applications/{{created.response.body.id}}/files/terms
+Origin: {{base_url}}
+
+### График платежей CSV
+GET {{base_url}}/api/v1/applications/{{created.response.body.id}}/files/schedule-csv
+Origin: {{base_url}}
+
+### Переписка по заявке
+GET {{base_url}}/api/v1/applications/{{created.response.body.id}}/messages
+Origin: {{base_url}}
+
+### Написать банку
+POST {{base_url}}/api/v1/applications/{{created.response.body.id}}/messages
+Content-Type: application/json
+Origin: {{base_url}}
+
+{
+  "text": "Подскажите, когда ждать решение?"
+}
+
+### Список заявок
+GET {{base_url}}/api/v1/applications
+Origin: {{base_url}}
+
+### Уведомления
+GET {{base_url}}/api/v1/notifications
+Origin: {{base_url}}
+
+### Вопрос ассистенту
+POST {{base_url}}/api/v1/assistant/messages
+Content-Type: application/json
+Origin: {{base_url}}
+
+{
+  "message": "Нужно 1 200 000 рублей на оборотный капитал на 24 месяца, не срочно. Что подойдёт?"
+}
+
+### История ассистента
+GET {{base_url}}/api/v1/assistant/history
+Origin: {{base_url}}
+
+### Команда компании
+GET {{base_url}}/api/v1/company/team
+Origin: {{base_url}}
