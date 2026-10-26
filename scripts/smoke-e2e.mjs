@@ -1,7 +1,4 @@
 #!/usr/bin/env node
-// Сквозная проверка шести демо-сценариев через публичный API.
-// BASE_URL по умолчанию http://localhost:8081; нужен Node 20+ и запущенный стек с SEED_DEMO=true.
-// Флаг --fault добавляет сценарий 7: останавливает и снова запускает сервис ml командой `docker compose` (переменная COMPOSE).
 
 import { execSync } from "node:child_process";
 

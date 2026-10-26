@@ -26,8 +26,6 @@ func accepts(a service.Actor) func(port.Event) bool {
 	}
 }
 
-// stream отдаёт поток server-sent events: клиент узнаёт, что данные изменились, и сам перечитывает нужное.
-// Тела событий не содержат данных заявки — только вид события и идентификатор.
 func (s *server) stream(w http.ResponseWriter, r *http.Request, a service.Actor) {
 	if s.Events == nil {
 		s.writeErr(w, r, &domain.Error{Kind: domain.KindNotFound, Code: "not_found", Message: "Поток событий отключён"})

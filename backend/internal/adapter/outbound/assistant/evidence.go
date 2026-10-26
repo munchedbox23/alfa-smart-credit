@@ -51,7 +51,6 @@ func cut(s string) string {
 	return s
 }
 
-// clean оставляет только известные поля и источники: чужой сервис не должен добавить в ответ произвольное содержимое.
 func (e *rawEvidence) clean() *port.AssistantEvidence {
 	if e == nil {
 		return nil

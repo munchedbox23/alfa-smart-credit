@@ -451,8 +451,6 @@ func (s *Service) alternative(ctx context.Context, r port.Repos, app domain.Appl
 	return domain.Product{}, false
 }
 
-// alternativeProducts — продукты, которые можно предложить вместо запрошенного: активные, с персональным
-// предложением банка для компании, того же семейства, для которых в заявке уже есть все нужные сведения.
 func (s *Service) alternativeProducts(ctx context.Context, r port.Repos, app domain.Application, current domain.Product,
 	offers []domain.Offer) []domain.Product {
 	pol, err := r.Policies.Active(ctx)

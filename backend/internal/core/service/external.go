@@ -6,8 +6,6 @@ import (
 	"github.com/munchedbox23/alfa-smart-credit/backend/internal/core/domain"
 )
 
-// checkExternal опрашивает внешние источники и сохраняет ответы для снимка заявки. Сбой источника не останавливает
-// заявку: вместо ответа записывается «источник недоступен», а решение принимают правила и сотрудник.
 func (s *Service) checkExternal(ctx context.Context, app domain.Application, snap domain.Snapshot) (int, error) {
 	now := s.Clock.Now()
 	checks, err := s.External.Check(ctx, snap)

@@ -63,7 +63,6 @@ func (c SMTP) message(to, subject, body string) []byte {
 	return []byte(strings.Join(headers, "\r\n") + "\r\n\r\n" + wrap76(base64.StdEncoding.EncodeToString([]byte(body))) + "\r\n")
 }
 
-// Send отправляет одно письмо. Ответы и адреса очищаются от переводов строк, чтобы нельзя было подставить заголовки.
 func (c SMTP) Send(ctx context.Context, to, subject, body string) error {
 	if _, err := mail.ParseAddress(to); err != nil || strings.ContainsAny(to, "\r\n") {
 		return errors.New("некорректный адрес получателя")

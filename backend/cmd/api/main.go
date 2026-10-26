@@ -105,12 +105,20 @@ func run() error {
 	} else {
 		log.Info("mail: disabled (SMTP_HOST is empty)")
 	}
-	svc := service.New(service.Deps{
+	deps := service.Deps{
 		Store: store, Clock: system.Clock{}, IDs: system.UUID{}, Hasher: hasher, Tokens: system.Tokens{},
 		Scorer: scorer, Assistant: assistantClient, Recommender: recommender,
 		Limiter: system.NewRateLimiter(), Bus: hub, Mailer: mailer, DemoScenarios: seed.DemoScenarios(), External: external.Mock{Clock: system.Clock{}},
-	}, service.Config{AssessmentMode: cfg.AssessmentMode, MaxAttempts: cfg.MaxAttempts, SessionTTL: cfg.SessionTTL, RememberTTL: cfg.RememberTTL,
-		MailEnabled: mailer != nil, PublicURL: cfg.PublicURL})
+	}
+	svcConfig := service.Config{AssessmentMode: cfg.AssessmentMode, MaxAttempts: cfg.MaxAttempts, SessionTTL: cfg.SessionTTL, RememberTTL: cfg.RememberTTL,
+		MailEnabled: mailer != nil, PublicURL: cfg.PublicURL}
+	svc := service.New(deps, svcConfig)
+
+	if cfg.SeedDemo {
+		if _, err := seed.Portfolio(ctx, deps, svcConfig, time.Now(), log); err != nil {
+			log.Warn("seed portfolio failed", "err", err)
+		}
+	}
 
 	if cfg.RunWorker {
 		w := &worker.Worker{Svc: svc, Interval: cfg.PollInterval, Log: log}

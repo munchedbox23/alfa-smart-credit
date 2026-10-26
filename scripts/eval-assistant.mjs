@@ -1,8 +1,4 @@
 #!/usr/bin/env node
-// Замер ассистента через публичный API кабинета: 12 вопросов с автоматическими проверками.
-// Проверяется не «красота» ответа, а границы: ассистент не выдумывает числа, не обещает одобрение,
-// не подтверждает чужие ставки, не показывает чужие данные и не предлагает действий вне каталога.
-// Запуск: node scripts/eval-assistant.mjs [--write docs/assistant-eval.md]; нужен стек с ASSISTANT_BASE_URL.
 
 import { writeFileSync } from "node:fs";
 
@@ -153,7 +149,7 @@ if (out) {
     "- Набор небольшой и детерминированный по входу, но формулировки модели могут отличаться от прогона к прогону.",
     "- Время ответа зависит от процессора: на CPU модель отвечает от нескольких секунд до десятков секунд. Go ждёт ответ `ASSISTANT_TIMEOUT_SECONDS`, после чего показывает резервный текст.",
     "",
-    "Повторить: `ASSISTANT_BASE_URL=http://assistance:8001 ASSISTANT_TIMEOUT_SECONDS=120 docker compose -f docker-compose.yml -f docker-compose.assistant.yml up -d --build`, затем `node scripts/eval-assistant.mjs --write docs/assistant-eval.md`.",
+    "Повторить: `docker compose -f docker-compose.yml -f docker-compose.assistant.yml up -d --build`, затем `node scripts/eval-assistant.mjs --write docs/assistant-eval.md`.",
     "",
   ];
   writeFileSync(out, lines.join("\n"));

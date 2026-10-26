@@ -104,8 +104,6 @@ type ExternalCheckRepo interface {
 	ListBySnapshot(ctx context.Context, appID, snapshotID string) ([]domain.ExternalCheck, error)
 }
 
-// ExternalSources — проверки компании во внешних источниках (ЕГРЮЛ/ЕГРИП, «Прозрачный бизнес», БКИ).
-// В прототипе их заменяет детерминированный мок; недоступный источник возвращает UNAVAILABLE, а не ошибку.
 type ExternalSources interface {
 	Check(ctx context.Context, snap domain.Snapshot) ([]domain.ExternalCheck, error)
 }
@@ -330,8 +328,6 @@ type AssistantReply struct {
 	Evidence  *AssistantEvidence `json:"evidence,omitempty"`
 }
 
-// AssistantEvidence — на чём основан ответ ассистента: факты с происхождением, причины, версии и допустимые действия.
-// Формулировку пишет модель, а факты и действия берутся только из результатов инструментов.
 type AssistantEvidence struct {
 	Versions map[string]string `json:"versions"`
 	Facts    []EvidenceFact    `json:"facts"`

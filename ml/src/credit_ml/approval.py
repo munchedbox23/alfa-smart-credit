@@ -72,7 +72,6 @@ class ApprovalModel:
     def predict_proba(self, f: Features) -> float:
         p = self.pipeline.predict_proba(np.array([feature_vector(f)]))[0, 1]
         p = float(min(max(p, 0.0), 1.0))
-        # The bank declines these cases whatever the cash flow, so the model must not argue.
         return min(p, STOP_FACTOR_CAP) if has_stop_factor(f) else p
 
     def contributions(self, f: Features) -> list[tuple[str, float]]:
@@ -131,7 +130,6 @@ class ApprovalModel:
     def assess(self, req: AssessmentRequest) -> AssessmentResponse:
         f = req.features
         if coverage_ratio(f) is None:
-            # Without the full cash-flow picture a number would only look precise.
             return AssessmentResponse(
                 analysis_run_id=req.analysis_run_id,
                 application_id=req.application_id,

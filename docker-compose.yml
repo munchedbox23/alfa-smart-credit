@@ -58,8 +58,6 @@ services:
       PUBLIC_URL: ${PUBLIC_URL:-http://localhost:8081}
     mem_limit: 512m
 
-  # Почтовый перехватчик для демонстрации писем: docker compose --profile mail up -d
-  # затем запускайте backend с SMTP_HOST=mailpit SMTP_PORT=1025; письма — http://localhost:8025
   mailpit:
     profiles: ["mail"]
     image: axllent/mailpit:v1.21.8

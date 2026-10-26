@@ -35,8 +35,6 @@ func addMonths(from time.Time, n int) time.Time {
 	return time.Date(first.Year(), first.Month(), day, 0, 0, 0, 0, time.UTC)
 }
 
-// BuildSchedule строит аннуитетный график: ежемесячный платёж совпадает с money.CalcAnnuity,
-// проценты считаются на остаток, последний платёж гасит остаток целиком.
 func BuildSchedule(amount money.Kopecks, months int, annualRate float64, start time.Time) (Schedule, error) {
 	ann, err := money.CalcAnnuity(amount, months, annualRate)
 	if err != nil {

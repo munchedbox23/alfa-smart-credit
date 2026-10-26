@@ -11,6 +11,7 @@ import { BUTTON_SIZE } from "@shared/constants";
 import { type LoginVariant, VARIANT_CONFIG } from "../constants";
 import { useLoginForm } from "../model";
 import { DemoAccountsHint } from "./demo-accounts-hint";
+import { DemoScenarios } from "./demo-scenarios";
 import {
   Checkbox,
   EyeButton,
@@ -124,6 +125,10 @@ export function LoginForm(props: IProps) {
       >
         Войти
       </Button>
+      <DemoScenarios
+        role={config.role}
+        onPick={(step) => form.fillDemo(step.phone, DEMO_PASSWORD)}
+      />
       {config.requiresConsent && (
         <Legal>
           Нажимая «Войти», вы соглашаетесь с{" "}

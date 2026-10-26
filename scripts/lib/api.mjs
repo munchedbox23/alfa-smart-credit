@@ -1,4 +1,3 @@
-// Общий клиент для скриптов проверки: вход по демо-паролю и вызовы API с куки сессии.
 export const BASE = (process.env.BASE_URL ?? "http://localhost:8081").replace(/\/$/, "");
 export const PASSWORD = process.env.DEMO_PASSWORD ?? "demo1234";
 export const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));

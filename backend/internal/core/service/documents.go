@@ -51,7 +51,6 @@ func fileProblem(code, msg string) *domain.Error {
 	return domain.Validation(domain.FieldError{Field: "file", Code: code, Message: msg})
 }
 
-// inspectFile определяет тип по содержимому, а не по расширению или заголовку клиента.
 func inspectFile(data []byte) (string, *domain.Error) {
 	switch {
 	case len(data) == 0:
@@ -235,7 +234,6 @@ func (s *Service) UploadDocument(ctx context.Context, a Actor, appID, title stri
 	return out, err
 }
 
-// DocumentContent возвращает файл вместе с проверкой доступа к заявке.
 func (s *Service) DocumentContent(ctx context.Context, a Actor, appID, docID string) (domain.Document, error) {
 	r := s.Store.Repos()
 	app, err := s.loadApp(ctx, r, a, appID)
