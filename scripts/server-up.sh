@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 env_value() { { grep -E "^$1=" .env 2>/dev/null || true; } | tail -n1 | cut -d= -f2-; }
 
 if ! grep -q '^POSTGRES_PASSWORD=' .env 2>/dev/null; then
-  echo "В $(pwd)/.env нет POSTGRES_PASSWORD. Создайте файл по образцу .env.example и запустите деплой снова." >&2
+  echo "В $(pwd)/.env нет POSTGRES_PASSWORD. Добавьте строку POSTGRES_PASSWORD=... и запустите деплой снова." >&2
   exit 1
 fi
 
