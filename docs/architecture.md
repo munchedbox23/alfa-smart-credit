@@ -1,6 +1,18 @@
 # Архитектура
 
-Планируем один монорепозиторий:
+Все компоненты находятся в одном репозитории. Основной запуск описан в корневом `docker-compose.yml`:
+
+```mermaid
+flowchart LR
+  Browser[Браузер] --> Nginx[nginx / React]
+  Nginx --> API[Go API и правила]
+  API --> DB[(PostgreSQL)]
+  API --> ML[Python ML]
+  API -. необязательно .-> Assistant[Ассистент]
+  Assistant --> LLM[llama.cpp / Qwen3-4B]
+  Assistant --> MCP[MCP-инструменты]
+  API -. моделирование .-> Sources[ЕГРЮЛ / ФНС / БКИ]
+```
 
 ```text
 React → Go API → PostgreSQL
